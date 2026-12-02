@@ -5,6 +5,8 @@ from app.models.book import Book, BookCopy
 from app.models.user import User
 from app.models.rental import Rental
 from app.models.reservation import Reservation
+from app.models.tag import Tag
+from app.models.review import Review
 
 
 def create_tables():

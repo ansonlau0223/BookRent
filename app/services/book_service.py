@@ -1,12 +1,22 @@
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, selectinload
 
 from app.models.book import Book, BookCopy
+from app.models.review import Review
 
 
 from sqlalchemy import func
 
 
-def get_all_books(db: Session):
+def get_all_books(
+    db: Session,
+    genre: str | None = None,
+    tags: list[str] | None = None,
+    available: bool | None = None,
+    min_year: int | None = None,
+    min_rating: float | None = None,
+    search: str | None = None,
+    sort: str | None = None
+):
     copy_counts = (
         db.query(
             BookCopy.book_id,
@@ -22,24 +32,174 @@ def get_all_books(db: Session):
         for book_id, available_count in copy_counts
     }
 
-    books = db.query(Book).all()
+    rating_rows = (
+        db.query(
+            Review.book_id,
+            func.avg(Review.rating).label(
+                "average_rating"
+            ),
+            func.count(Review.id).label(
+                "review_count"
+            )
+        )
+        .group_by(
+            Review.book_id
+        )
+        .all()
+    )
 
+    ratings = {
+        book_id: {
+            "averageRating": round(
+                float(average_rating),
+                1
+            ),
+            "reviewCount": review_count
+        }
+        for (
+            book_id,
+            average_rating,
+            review_count
+        ) in rating_rows
+    }
+
+    query = (
+        db.query(Book)
+        .options(
+            selectinload(Book.tags)
+        )
+    )
+
+    if search is not None:
+        search_text = f"%{search}%"
+
+        query = query.filter(
+            Book.title.ilike(search_text)
+            | Book.author.ilike(search_text)
+            | Book.description.ilike(search_text)
+        )
+
+    if genre is not None:
+        query = query.filter(
+            Book.genre == genre
+        )
+
+    if min_year is not None:
+        query = query.filter(
+            Book.publication_year >= min_year
+        )
+
+    if tags:
+        for tag in tags:
+            query = query.filter(
+                Book.tags.any(
+                    name=tag
+                )
+            )
+
+    books = query.all()
+    
     result = []
 
     for book in books:
+        available_count = counts.get(
+            book.id,
+            0
+        )
+
+        rating_info = ratings.get(
+            book.id,
+            {
+                "averageRating": None,
+                "reviewCount": 0
+            }
+        )
+
+        if (
+            available is True
+            and available_count == 0
+        ):
+            continue
+
+        if (
+            available is False
+            and available_count > 0
+        ):
+            continue
+
+        if min_rating is not None:
+            if rating_info["averageRating"] is None:
+                continue
+
+            if (
+                rating_info["averageRating"]
+                < min_rating
+            ):
+                continue
+
         result.append({
             "id": book.id,
             "title": book.title,
             "author": book.author,
-            "availableCopies": counts.get(book.id, 0)
+            "genre": book.genre,
+            "publicationYear": book.publication_year,
+            "description": book.description,
+            "tags": [
+                tag.name
+                for tag in book.tags
+            ],
+            "averageRating": (
+                rating_info["averageRating"]
+            ),
+            "reviewCount": (
+                rating_info["reviewCount"]
+            ),
+            "availableCopies": available_count
+            
+            
         })
 
+    if sort == "rating_desc":
+        result.sort(
+            key=lambda book: (
+                book["averageRating"]
+                if book["averageRating"] is not None
+                else -1
+            ),
+            reverse=True
+        )
+
+    elif sort == "year_desc":
+        result.sort(
+            key=lambda book: book["publicationYear"],
+            reverse=True
+        )
+
+    elif sort == "year_asc":
+        result.sort(
+            key=lambda book: book["publicationYear"]
+        )
+
+    elif sort == "title_asc":
+        result.sort(
+            key=lambda book: book["title"].lower()
+        )
+
+    elif sort == "availability_desc":
+        result.sort(
+            key=lambda book: book["availableCopies"],
+            reverse=True
+        )
+        
     return result
 
 
 def get_book_by_id(db: Session, book_id: int):
     book = (
         db.query(Book)
+        .options(
+            selectinload(Book.tags)
+        )
         .filter(Book.id == book_id)
         .first()
     )
@@ -60,5 +220,12 @@ def get_book_by_id(db: Session, book_id: int):
         "id": book.id,
         "title": book.title,
         "author": book.author,
+        "genre": book.genre,
+        "publicationYear": book.publication_year,
+        "description": book.description,
+        "tags": [
+            tag.name
+            for tag in book.tags
+        ],
         "availableCopies": available_copies
     }

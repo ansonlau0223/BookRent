@@ -1,7 +1,8 @@
 from sqlalchemy import String
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base
+from app.models.review import Review
 
 
 class User(Base):
@@ -23,4 +24,8 @@ class User(Base):
     role: Mapped[str] = mapped_column(
         String(50),
         default="user"
+    )
+
+    reviews: Mapped[list["Review"]] = relationship(
+        back_populates="user"
     )
