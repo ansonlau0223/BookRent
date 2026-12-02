@@ -2,10 +2,13 @@ from sqlalchemy.orm import Session
 
 from app.ai.rule_based_provider import RuleBasedProvider
 from app.models.book import Book, BookCopy
+from app.models.tag import Tag
 from app.services.book_service import get_all_books
+from app.ai.openrouter_provider import OpenRouterProvider
 
 
-provider = RuleBasedProvider()
+primary_provider = OpenRouterProvider()
+fallback_provider = RuleBasedProvider()
 
 
 def find_book_in_message(
@@ -22,6 +25,44 @@ def find_book_in_message(
 
     return None
 
+def choose_visible_target(
+    visible_targets: list[str],
+    assistant_target: str,
+    catalog_target: str
+):
+    if assistant_target in visible_targets:
+        return assistant_target
+
+    if catalog_target in visible_targets:
+        return catalog_target
+
+    return None
+
+def get_ai_catalog_context(
+    db: Session
+):
+    genres = (
+        db.query(Book.genre)
+        .distinct()
+        .all()
+    )
+
+    tags = (
+        db.query(Tag.name)
+        .order_by(Tag.name)
+        .all()
+    )
+
+    return {
+        "genres": [
+            genre
+            for (genre,) in genres
+        ],
+        "tags": [
+            tag
+            for (tag,) in tags
+        ]
+    }
 
 def handle_ai_message(
     db: Session,
@@ -30,6 +71,9 @@ def handle_ai_message(
 ):
     logged_in = False
     visible_targets = []
+    catalog_context = get_ai_catalog_context(
+        db
+    )
 
     if page_context is not None:
         logged_in = page_context.loggedIn
@@ -88,12 +132,19 @@ def handle_ai_message(
                     "books": []
                 }
 
-            rent_target = (
-                f"catalog-rent-book-"
-                f"{mentioned_book.id}"
+            rent_target = choose_visible_target(
+                visible_targets=visible_targets,
+                assistant_target=(
+                    f"assistant-rent-book-"
+                    f"{mentioned_book.id}"
+                ),
+                catalog_target=(
+                    f"catalog-rent-book-"
+                    f"{mentioned_book.id}"
+                )
             )
 
-            if rent_target not in visible_targets:
+            if rent_target is None:
                 return {
                     "intent": "HELP",
                     "message": (
@@ -146,9 +197,16 @@ def handle_ai_message(
             )
 
             if available_copy is not None:
-                rent_target = (
-                    f"catalog-rent-book-"
-                    f"{mentioned_book.id}"
+                rent_target = choose_visible_target(
+                    visible_targets=visible_targets,
+                    assistant_target=(
+                        f"assistant-rent-book-"
+                        f"{mentioned_book.id}"
+                    ),
+                    catalog_target=(
+                        f"catalog-rent-book-"
+                        f"{mentioned_book.id}"
+                    )
                 )
 
                 return {
@@ -163,16 +221,36 @@ def handle_ai_message(
                     "books": []
                 }
 
-            reserve_target = (
-                f"catalog-reserve-book-"
-                f"{mentioned_book.id}"
+            reserve_target = choose_visible_target(
+                visible_targets=visible_targets,
+                assistant_target=(
+                    f"assistant-reserve-book-"
+                    f"{mentioned_book.id}"
+                ),
+                catalog_target=(
+                    f"catalog-reserve-book-"
+                    f"{mentioned_book.id}"
+                )
             )
 
+            if reserve_target is None:
+                return {
+                    "intent": "HELP",
+                    "message": (
+                        f"{mentioned_book.title} "
+                        "currently has no available copies. "
+                        "Find the book in the Books section "
+                        "and use Reserve."
+                    ),
+                    "target": "refresh-books",
+                    "filters": None,
+                    "books": []
+                }
             return {
                 "intent": "WEBSITE_GUIDANCE",
                 "message": (
                     f"{mentioned_book.title} "
-                    "is currently unavailable. "
+                    "currently has no available copies. "
                     "Click the highlighted Reserve button."
                 ),
                 "target": reserve_target,
@@ -180,9 +258,19 @@ def handle_ai_message(
                 "books": []
             }
 
-    ai_response = provider.handle_message(
-        message
-    )
+    try:
+        ai_response = primary_provider.handle_message(
+            message,
+            page_context=page_context,
+            catalog_context=catalog_context
+        )
+
+    except Exception:
+        ai_response = fallback_provider.handle_message(
+            message,
+            page_context=page_context,
+            catalog_context=catalog_context
+        )
 
     books = []
 

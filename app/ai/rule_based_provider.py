@@ -9,7 +9,9 @@ class RuleBasedProvider(AIProvider):
 
     def handle_message(
         self,
-        message: str
+        message: str,
+        page_context=None,
+        catalog_context=None
     ) -> AIResponse:
 
         message_lower = message.lower()

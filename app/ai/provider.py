@@ -8,6 +8,8 @@ class AIProvider(ABC):
     @abstractmethod
     def handle_message(
         self,
-        message: str
+        message: str,
+        page_context=None,
+        catalog_context=None
     ) -> AIResponse:
         pass

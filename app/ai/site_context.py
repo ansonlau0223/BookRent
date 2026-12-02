@@ -16,6 +16,14 @@ At the top of the page:
 Below the login section:
 - A message area displays success messages and errors.
 
+BookRent Assistant section:
+- The AI assistant appears below the Register / Login section.
+- The user can type a question into the assistant input.
+- The Ask button submits the question.
+- AI search results appear directly below the assistant response.
+- The assistant can highlight visible buttons when helping
+  the user navigate the website.
+
 Books section:
 - The Refresh Books button reloads the book catalog.
 - Books are displayed underneath the Books heading.
@@ -28,6 +36,9 @@ Books section:
 
 CURRENT UI TARGETS
 
+ai-send:
+- Ask button in the BookRent Assistant section.
+
 register:
 - Register button in the Register / Login section.
 
@@ -37,11 +48,17 @@ login:
 refresh-books:
 - Refresh Books button above the book list.
 
-rent-book-{book_id}:
-- Rent button belonging to a specific book.
+catalog-rent-book-{book_id}:
+- Rent button for a book in the main Books catalog.
 
-reserve-book-{book_id}:
-- Reserve button belonging to a specific book.
+catalog-reserve-book-{book_id}:
+- Reserve button for a book in the main Books catalog.
+
+assistant-rent-book-{book_id}:
+- Rent button for a book shown in AI assistant search results.
+
+assistant-reserve-book-{book_id}:
+- Reserve button for a book shown in AI assistant search results.
 
 
 BOOKRENT RULES

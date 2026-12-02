@@ -1,0 +1,308 @@
+import json
+
+import httpx
+
+from app.ai.provider import AIProvider
+from app.ai.site_context import SITE_CONTEXT
+from app.core.config import settings
+from app.schemas.ai_search import (
+    AIResponse,
+    AISearchFilters
+)
+
+
+class OpenRouterProvider(AIProvider):
+
+    def handle_message(
+        self,
+        message: str,
+        page_context=None,
+        catalog_context=None
+    ) -> AIResponse:
+
+        if settings.openrouter_api_key is None:
+            raise RuntimeError(
+                "OPENROUTER_API_KEY is not configured"
+            )
+
+        response = httpx.post(
+            "https://openrouter.ai/api/v1/chat/completions",
+            headers={
+                "Authorization": (
+                    f"Bearer "
+                    f"{settings.openrouter_api_key}"
+                ),
+                "Content-Type": "application/json"
+            },
+            json={
+                "model": settings.openrouter_model,
+
+                "messages": [
+                    {
+                        "role": "system",
+                        "content": self._build_system_prompt(
+                            page_context=page_context,
+                            catalog_context=catalog_context
+                        )
+                    },
+                    {
+                        "role": "user",
+                        "content": message
+                    }
+                ],
+
+                "response_format": {
+                    "type": "json_schema",
+                    "json_schema": {
+                        "name": "bookrent_response",
+                        "strict": True,
+                        "schema": self._response_schema()
+                    }
+                },
+
+                "provider": {
+                    "require_parameters": True
+                },
+
+                "plugins": [
+                    {
+                        "id": "response-healing"
+                    }
+                ]
+            },
+            timeout=30.0
+        )
+
+        response.raise_for_status()
+
+        data = response.json()
+
+        content = (
+            data["choices"][0]["message"]["content"]
+        )
+
+        parsed = json.loads(content)
+
+        filters_data = parsed["filters"]
+
+        filters = None
+
+        if filters_data is not None:
+            filters = AISearchFilters(
+                **filters_data
+            )
+
+        return AIResponse(
+            intent=parsed["intent"],
+            message=parsed["message"],
+            target=parsed["target"],
+            filters=filters
+        )
+    
+    def _build_system_prompt(
+        self,
+        page_context=None,
+        catalog_context=None
+    ) -> str:
+        context_text = ""
+        catalog_text = ""
+
+        if catalog_context is not None:
+            genres = catalog_context.get(
+                "genres",
+                []
+            )
+
+            tags = catalog_context.get(
+                "tags",
+                []
+            )
+
+            catalog_text = (
+                "\n\nCURRENT CATALOG FILTER VALUES\n"
+                "Valid genres:\n"
+                + "\n".join(
+                    f"- {genre}"
+                    for genre in genres
+                )
+                + "\n\nValid tags:\n"
+                + "\n".join(
+                    f"- {tag}"
+                    for tag in tags
+                )
+            )
+
+        if page_context is not None:
+            context_text = (
+                "\n\nCURRENT PAGE STATE\n"
+                f"Logged in: {page_context.loggedIn}\n"
+                "Visible UI targets:\n"
+                + "\n".join(
+                    f"- {target}"
+                    for target
+                    in page_context.visibleTargets
+                )
+            )
+
+        return (
+            SITE_CONTEXT
+            + context_text
+            + catalog_text
+            + """
+
+RESPONSE RULES
+
+Choose exactly one intent:
+
+SEARCH
+- The user wants to find books.
+
+RECOMMENDATION
+- The user wants book suggestions.
+
+WEBSITE_GUIDANCE
+- The user needs help locating or using
+  something on the BookRent website.
+
+HELP
+- The user asks how BookRent works or
+  asks about its rules.
+
+For WEBSITE_GUIDANCE:
+- Prefer UI targets that are currently visible.
+- Do not return a target that is not visible,
+  unless no better visible target exists.
+- If the user needs to log in and is not logged in,
+  guide them to the Login button.
+
+For SEARCH and RECOMMENDATION:
+- Return filters that represent the request.
+- Never invent a book.
+- Never claim a book is available yourself.
+- The BookRent database will provide results.
+
+Always give a short helpful message.
+"""
+        )
+
+    def _response_schema(
+        self
+    ) -> dict:
+
+        return {
+            "type": "object",
+
+            "properties": {
+                "intent": {
+                    "type": "string",
+                    "enum": [
+                        "SEARCH",
+                        "WEBSITE_GUIDANCE",
+                        "HELP",
+                        "RECOMMENDATION"
+                    ]
+                },
+
+                "message": {
+                    "type": "string"
+                },
+
+                "target": {
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                },
+
+                "filters": {
+                    "anyOf": [
+                        {
+                            "type": "object",
+
+                            "properties": {
+                                "search": {
+                                    "type": [
+                                        "string",
+                                        "null"
+                                    ]
+                                },
+
+                                "genre": {
+                                    "type": [
+                                        "string",
+                                        "null"
+                                    ]
+                                },
+
+                                "tags": {
+                                    "anyOf": [
+                                        {
+                                            "type": "array",
+                                            "items": {
+                                                "type": "string"
+                                            }
+                                        },
+                                        {
+                                            "type": "null"
+                                        }
+                                    ]
+                                },
+
+                                "available": {
+                                    "type": [
+                                        "boolean",
+                                        "null"
+                                    ]
+                                },
+
+                                "minYear": {
+                                    "type": [
+                                        "integer",
+                                        "null"
+                                    ]
+                                },
+
+                                "minRating": {
+                                    "type": [
+                                        "number",
+                                        "null"
+                                    ]
+                                },
+
+                                "sort": {
+                                    "type": [
+                                        "string",
+                                        "null"
+                                    ]
+                                }
+                            },
+
+                            "required": [
+                                "search",
+                                "genre",
+                                "tags",
+                                "available",
+                                "minYear",
+                                "minRating",
+                                "sort"
+                            ],
+
+                            "additionalProperties": False
+                        },
+
+                        {
+                            "type": "null"
+                        }
+                    ]
+                }
+            },
+
+            "required": [
+                "intent",
+                "message",
+                "target",
+                "filters"
+            ],
+
+            "additionalProperties": False
+        }

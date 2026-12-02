@@ -1,7 +1,6 @@
 from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 
-from app import db
 from app.db.session import get_db
 from app.schemas.ai_search import AISearchRequest
 from app.services.ai_service import handle_ai_message
