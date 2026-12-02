@@ -1,11 +1,12 @@
 from sqlalchemy.orm import Session
 
 from app.ai.rule_based_provider import RuleBasedProvider
-from app.services.book_service import get_all_books
-from app.models.book import Book
 from app.models.book import Book, BookCopy
+from app.services.book_service import get_all_books
+
 
 provider = RuleBasedProvider()
+
 
 def find_book_in_message(
     db: Session,
@@ -20,6 +21,7 @@ def find_book_in_message(
             return book
 
     return None
+
 
 def handle_ai_message(
     db: Session,
@@ -56,7 +58,7 @@ def handle_ai_message(
                     "filters": None,
                     "books": []
                 }
-            
+
             available_copy = (
                 db.query(BookCopy)
                 .filter(
@@ -68,9 +70,28 @@ def handle_ai_message(
                 .first()
             )
 
+            if available_copy is None:
+                reserve_target = (
+                    f"catalog-reserve-book-"
+                    f"{mentioned_book.id}"
+                )
+
+                return {
+                    "intent": "WEBSITE_GUIDANCE",
+                    "message": (
+                        f"{mentioned_book.title} "
+                        "currently has no available copies. "
+                        "Use Reserve instead."
+                    ),
+                    "target": reserve_target,
+                    "filters": None,
+                    "books": []
+                }
+
             rent_target = (
-                f"catalog-rent-book-{mentioned_book.id}"
-            )   
+                f"catalog-rent-book-"
+                f"{mentioned_book.id}"
+            )
 
             if rent_target not in visible_targets:
                 return {
@@ -85,6 +106,7 @@ def handle_ai_message(
                     "filters": None,
                     "books": []
                 }
+
             return {
                 "intent": "WEBSITE_GUIDANCE",
                 "message": (
@@ -96,36 +118,68 @@ def handle_ai_message(
                 "filters": None,
                 "books": []
             }
-            
+
+        if "reserve" in message_lower:
+
+            if not logged_in:
+                return {
+                    "intent": "WEBSITE_GUIDANCE",
+                    "message": (
+                        "You need to log in before "
+                        "reserving a book. Use the Login "
+                        "button near the top of the page."
+                    ),
+                    "target": "login",
+                    "filters": None,
+                    "books": []
+                }
+
+            available_copy = (
+                db.query(BookCopy)
+                .filter(
+                    BookCopy.book_id
+                    == mentioned_book.id,
+                    BookCopy.status
+                    == "available"
+                )
+                .first()
+            )
+
             if available_copy is not None:
+                rent_target = (
+                    f"catalog-rent-book-"
+                    f"{mentioned_book.id}"
+                )
+
                 return {
                     "intent": "WEBSITE_GUIDANCE",
                     "message": (
                         f"{mentioned_book.title} "
-                        "is currently available. "
-                        "Click the Rent button."
+                        "currently has an available copy. "
+                        "You should rent it instead."
                     ),
-                    "target": (
-                        f"catalog-rent-book-{mentioned_book.id}"
-                    ),
+                    "target": rent_target,
                     "filters": None,
                     "books": []
                 }
+
+            reserve_target = (
+                f"catalog-reserve-book-"
+                f"{mentioned_book.id}"
+            )
 
             return {
                 "intent": "WEBSITE_GUIDANCE",
                 "message": (
                     f"{mentioned_book.title} "
-                    "currently has no available copies. "
-                    "Use Reserve instead."
+                    "is currently unavailable. "
+                    "Click the highlighted Reserve button."
                 ),
-                "target": (
-                    f"catalog-reserve-book-{mentioned_book.id}"
-                ),
+                "target": reserve_target,
                 "filters": None,
                 "books": []
             }
-        
+
     ai_response = provider.handle_message(
         message
     )
