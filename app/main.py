@@ -1,7 +1,7 @@
 from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
 
-from app.api import auth, books, rentals, reservations
+from app.api import auth, books, rentals, reservations, ai
 
 app = FastAPI(
     title="BookRent API",
@@ -13,6 +13,7 @@ app.include_router(books.router)
 app.include_router(auth.router)
 app.include_router(rentals.router)
 app.include_router(reservations.router)
+app.include_router(ai.router)
 
 
 @app.get("/health")
