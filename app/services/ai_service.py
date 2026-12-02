@@ -32,6 +32,7 @@ def handle_ai_message(
     if page_context is not None:
         logged_in = page_context.loggedIn
         visible_targets = page_context.visibleTargets
+
     message_lower = message.lower()
 
     mentioned_book = find_book_in_message(
@@ -43,6 +44,19 @@ def handle_ai_message(
 
         if "rent" in message_lower:
 
+            if not logged_in:
+                return {
+                    "intent": "WEBSITE_GUIDANCE",
+                    "message": (
+                        "You need to log in before "
+                        "renting a book. Use the Login "
+                        "button near the top of the page."
+                    ),
+                    "target": "login",
+                    "filters": None,
+                    "books": []
+                }
+            
             available_copy = (
                 db.query(BookCopy)
                 .filter(
@@ -54,6 +68,35 @@ def handle_ai_message(
                 .first()
             )
 
+            rent_target = (
+                f"catalog-rent-book-{mentioned_book.id}"
+            )   
+
+            if rent_target not in visible_targets:
+                return {
+                    "intent": "HELP",
+                    "message": (
+                        f"{mentioned_book.title} is available, "
+                        "but its Rent button is not currently "
+                        "visible. Find the book in the Books "
+                        "section first."
+                    ),
+                    "target": "refresh-books",
+                    "filters": None,
+                    "books": []
+                }
+            return {
+                "intent": "WEBSITE_GUIDANCE",
+                "message": (
+                    f"{mentioned_book.title} "
+                    "is currently available. "
+                    "Click the highlighted Rent button."
+                ),
+                "target": rent_target,
+                "filters": None,
+                "books": []
+            }
+            
             if available_copy is not None:
                 return {
                     "intent": "WEBSITE_GUIDANCE",
