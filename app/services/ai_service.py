@@ -114,6 +114,7 @@ def handle_ai_message(
                         "renting a book. Use the Login "
                         "button near the top of the page."
                     ),
+                    "page": None,
                     "target": "login",
                     "filters": None,
                     "books": []
@@ -143,6 +144,7 @@ def handle_ai_message(
                         "currently has no available copies. "
                         "Use Reserve instead."
                     ),
+                    "page": None,
                     "target": reserve_target,
                     "filters": None,
                     "books": []
@@ -169,6 +171,7 @@ def handle_ai_message(
                         "visible. Find the book in the Books "
                         "section first."
                     ),
+                    "page": None,
                     "target": "refresh-books",
                     "filters": None,
                     "books": []
@@ -181,6 +184,7 @@ def handle_ai_message(
                     "is currently available. "
                     "Click the highlighted Rent button."
                 ),
+                "page": None,
                 "target": rent_target,
                 "filters": None,
                 "books": []
@@ -196,6 +200,7 @@ def handle_ai_message(
                         "reserving a book. Use the Login "
                         "button near the top of the page."
                     ),
+                    "page": None,
                     "target": "login",
                     "filters": None,
                     "books": []
@@ -232,6 +237,7 @@ def handle_ai_message(
                         "currently has an available copy. "
                         "You should rent it instead."
                     ),
+                    "page": None,
                     "target": rent_target,
                     "filters": None,
                     "books": []
@@ -258,6 +264,7 @@ def handle_ai_message(
                         "Find the book in the Books section "
                         "and use Reserve."
                     ),
+                    "page": None,
                     "target": "refresh-books",
                     "filters": None,
                     "books": []
@@ -269,6 +276,7 @@ def handle_ai_message(
                     "currently has no available copies. "
                     "Click the highlighted Reserve button."
                 ),
+                "page": None,
                 "target": reserve_target,
                 "filters": None,
                 "books": []
@@ -311,6 +319,7 @@ def handle_ai_message(
     return {
         "intent": ai_response.intent,
         "message": ai_response.message,
+        "page": ai_response.page,
         "target": ai_response.target,
         "filters": (
             ai_response.filters.model_dump()

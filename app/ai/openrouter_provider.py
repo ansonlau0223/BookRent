@@ -95,10 +95,11 @@ class OpenRouterProvider(AIProvider):
         return AIResponse(
             intent=parsed["intent"],
             message=parsed["message"],
+            page=parsed.get("page"),
             target=parsed["target"],
             filters=filters
         )
-    
+
     def _build_system_prompt(
         self,
         page_context=None,
@@ -185,11 +186,41 @@ HELP
   asks about its rules.
 
 For WEBSITE_GUIDANCE:
-- Prefer UI targets that are currently visible.
-- Do not return a target that is not visible,
-  unless no better visible target exists.
+- BookRent has these pages:
+
+  /
+  Home/catalog page.
+  Contains login, registration, AI assistant,
+  catalog books, Rent and Reserve buttons.
+
+  /profile.html
+  User profile page.
+  Contains account information,
+  My Rentals and My Reservations.
+
+  /admin.html
+  Admin dashboard page.
+  Contains admin-only system management.
+  Only guide users there if they are an admin.
+
+- If the requested feature is on the current page,
+  set page to null and return the UI target.
+
+- If the requested feature is on another page,
+  return that page path and the target on that page.
+
+- Known profile targets:
+  profile
+  profile-rentals
+  profile-reservations
+
+- Prefer UI targets that are currently visible
+  when staying on the current page.
+
 - If the user needs to log in and is not logged in,
-  guide them to the Login button.
+  guide them to the Login button on the home page.
+
+- Never invent a page or UI target.
 
 For SEARCH and RECOMMENDATION:
 - Searching and browsing books does NOT require login.
@@ -243,6 +274,22 @@ Always give a short helpful message.
 
                 "message": {
                     "type": "string"
+                },
+
+                "page": {
+                    "anyOf": [
+                        {
+                            "type": "string",
+                            "enum": [
+                                "/",
+                                "/profile.html",
+                                "/admin.html"
+                            ]
+                        },
+                        {
+                            "type": "null"
+                        }
+                    ]
                 },
 
                 "target": {
@@ -349,6 +396,7 @@ Always give a short helpful message.
             "required": [
                 "intent",
                 "message",
+                "page",
                 "target",
                 "filters"
             ],

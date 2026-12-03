@@ -40,6 +40,45 @@ class RuleBasedProvider(AIProvider):
                 )
             )
 
+        if (
+            "my rental" in message_lower
+            or "my rentals" in message_lower
+        ):
+            return AIResponse(
+                intent="WEBSITE_GUIDANCE",
+                message=(
+                    "Your rentals are shown "
+                    "on your Profile page."
+                ),
+                page="/profile.html",
+                target="profile-rentals"
+            )
+
+        if (
+            "my reservation" in message_lower
+            or "my reservations" in message_lower
+        ):
+            return AIResponse(
+                intent="WEBSITE_GUIDANCE",
+                message=(
+                    "Your reservations are shown "
+                    "on your Profile page."
+                ),
+                page="/profile.html",
+                target="profile-reservations"
+            )
+
+        if "profile" in message_lower:
+            return AIResponse(
+                intent="WEBSITE_GUIDANCE",
+                message=(
+                    "You can open your Profile "
+                    "to view your account."
+                ),
+                page="/profile.html",
+                target="profile"
+            )
+
         genre = None
         tags = []
         available = None

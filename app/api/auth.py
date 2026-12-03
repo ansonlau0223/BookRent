@@ -11,7 +11,8 @@ from app.schemas.user import (
 
 from app.services.user_service import (
     create_user,
-    login_user
+    login_user,
+    get_user_profile
 )
 
 from app.api.dependencies import get_current_user
@@ -81,3 +82,15 @@ def get_me(
     )
 ):
     return current_user
+
+@router.get("/profile")
+def get_profile(
+    current_user: User = Depends(
+        get_current_user
+    ),
+    db: Session = Depends(get_db)
+):
+    return get_user_profile(
+        db=db,
+        user_id=current_user.id
+    )

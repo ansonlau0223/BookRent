@@ -31,6 +31,7 @@ class AIResponse(BaseModel):
 
     message: str
 
+    page: str | None = None
     target: str | None = None
 
     filters: AISearchFilters | None = None

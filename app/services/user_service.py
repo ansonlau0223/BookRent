@@ -7,6 +7,9 @@ from app.core.security import (
     create_access_token
 )
 from app.models.user import User
+from app.models.rental import Rental
+from app.models.reservation import Reservation
+from app.models.review import Review
 
 
 def create_user(
@@ -68,3 +71,69 @@ def login_user(
     )
 
     return token
+
+def get_user_profile(
+    db: Session,
+    user_id: int
+):
+    user = (
+        db.query(User)
+        .filter(
+            User.id == user_id
+        )
+        .first()
+    )
+
+    if user is None:
+        return None
+
+    active_rentals = (
+        db.query(Rental)
+        .filter(
+            Rental.user_id == user_id,
+            Rental.status == "active"
+        )
+        .count()
+    )
+
+    active_reservations = (
+        db.query(Reservation)
+        .filter(
+            Reservation.user_id == user_id,
+            Reservation.status.in_(
+                [
+                    "waiting",
+                    "ready"
+                ]
+            )
+        )
+        .count()
+    )
+
+    review_count = (
+        db.query(Review)
+        .filter(
+            Review.user_id == user_id
+        )
+        .count()
+    )
+
+    return {
+        "id":
+            user.id,
+
+        "email":
+            user.email,
+
+        "role":
+            user.role,
+
+        "activeRentals":
+            active_rentals,
+
+        "activeReservations":
+            active_reservations,
+
+        "reviewCount":
+            review_count
+    }

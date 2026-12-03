@@ -12,6 +12,12 @@
 </head>
 
 <body>
+    <button
+        data-ai-target="profile"
+        onclick="window.location.href='/profile.html'"
+    >
+        Profile
+    </button>
 
     <h1>BookRent</h1>
 
@@ -65,7 +71,7 @@
 
     <p id="ai-response"></p>
     <div id="ai-results"></div>
-    
+
     <h2>Books</h2>
 
     <button
@@ -81,7 +87,10 @@
 
     <script>
 
-        let accessToken = "";
+        let accessToken =
+            localStorage.getItem(
+                "accessToken"
+            ) || "";
 
 
         function showMessage(message) {
@@ -129,7 +138,7 @@
             else {
                 const data =
                     await response.json();
-        
+
                 if (Array.isArray(data.detail)) {
                     showMessage(
                         data.detail[0].msg
@@ -181,6 +190,11 @@
                 accessToken =
                     data.access_token;
 
+                localStorage.setItem(
+                    "accessToken",
+                    accessToken
+                );
+
                 showMessage(
                     "Login successful."
                 );
@@ -192,6 +206,30 @@
                     "Login failed."
                 );
             }
+        }
+
+        function handleAINavigation(
+            page,
+            target
+        ) {
+            if (
+                page !== null
+                && page !== undefined
+                && page !== window.location.pathname
+            ) {
+                sessionStorage.setItem(
+                    "aiTarget",
+                    target || ""
+                );
+
+                window.location.href = page;
+
+                return;
+            }
+
+            highlightAITarget(
+                target
+            );
         }
 
         async function askAssistant() {
@@ -243,7 +281,8 @@
                     data.books
                 );
 
-                highlightAITarget(
+                handleAINavigation(
+                    data.page,
                     data.target
                 );
             }
@@ -253,7 +292,7 @@
                     "The assistant could not answer.";
             }
         }
-        
+
         document.getElementById(
             "ai-input"
         ).addEventListener(
@@ -557,7 +596,7 @@
                     bookElement
                 );
             }
-        }        
+        }
 
                 function getPageContext() {
 
