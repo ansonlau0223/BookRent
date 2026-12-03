@@ -69,6 +69,19 @@
         const link = document.createElement("a"); link.href = `/book.html?id=${encodeURIComponent(book.id)}`;
         link.textContent = book.title; parent.appendChild(link);
     }
+    async function readyBookIds() {
+        if (!await authReady) return new Set();
+        try {
+            const response = await authFetch("/me/reservations");
+            if (!response.ok) return null;
+            return new Set((await response.json()).filter(item => item.status === "ready").map(item => item.bookId));
+        } catch (_) { return null; }
+    }
+    function bookActions(availableCopies, ready) {
+        if (ready === true) return ["rent"];
+        if (availableCopies > 0) return ["rent"];
+        return ready === null ? ["rent", "reserve"] : ["reserve"];
+    }
     async function bookAction(bookId, action, pickup, onSuccess) {
         if (!requireLogin(`Please log in to ${action} a book.`)) return;
         try {
@@ -114,7 +127,7 @@
     function confirmDeleteBook(title) {
         return window.confirm(`Delete "${title}"?\n\nThis is only allowed when the book has no historical rental, reservation or review records.`);
     }
-    window.BookRent = { confirmDeleteBook, createPager, badge, token, setToken, go, authFetch, authReady, show, highlight, requireLogin, logout, detailLink, bookAction };
+    window.BookRent = { readyBookIds, bookActions, confirmDeleteBook, createPager, badge, token, setToken, go, authFetch, authReady, show, highlight, requireLogin, logout, detailLink, bookAction };
     document.addEventListener("DOMContentLoaded", () => {
         setupNav();
         document.querySelectorAll(".password-toggle").forEach(button => {

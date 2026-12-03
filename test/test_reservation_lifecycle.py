@@ -194,3 +194,14 @@ def test_migration_pairs_legacy_ready_records(monkeypatch):
         rows = connection.execute(text("SELECT id, book_copy_id FROM reservations ORDER BY id")).all()
         assert rows == [(1, "a"), (2, "b")]
     engine.dispose()
+
+
+def test_ready_reservation_rents_exact_copy_with_pickup_state(db):
+    copy(db, 'only-copy', 'reserved')
+    ready = reservation(db, 2, 'ready', 'only-copy')
+    result = create_rental(db, 2, 1, 30, 'ready-ux')
+    assert result['bookCopyId'] == 'only-copy'
+    assert result['status'] == 'active' and result['pickupStatus'] == 'awaiting_pickup'
+    assert ready.status == 'fulfilled'
+    loan = db.query(Rental).filter_by(id=result['rentalId']).one()
+    assert loan.book_copy_id == 'only-copy' and loan.pickup_status == 'awaiting_pickup'

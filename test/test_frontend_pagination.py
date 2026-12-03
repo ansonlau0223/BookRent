@@ -29,3 +29,20 @@ pager.reset(); assert.deepStrictEqual(Array.from(pager.slice(items.filter(x => x
 assert.strictEqual(controls[0].textContent, "Showing 1–30 of 34");
 '''
     subprocess.run([node, "-e", script], check=True, cwd=Path(__file__).resolve().parents[1])
+
+
+def test_catalog_action_selection():
+    node = shutil.which("node")
+    if not node:
+        pytest.skip("Node.js is not installed")
+    script = r'''
+const fs=require("fs"),vm=require("vm"),assert=require("assert");
+const ctx={document:{addEventListener(){}},window:{},localStorage:{getItem(){return null;}},sessionStorage:{}};
+vm.runInNewContext(fs.readFileSync("frontend/js/common.js","utf8"),ctx);
+const actions=ctx.window.BookRent.bookActions;
+assert.deepStrictEqual(Array.from(actions(1,false)),["rent"]);
+assert.deepStrictEqual(Array.from(actions(0,false)),["reserve"]);
+assert.deepStrictEqual(Array.from(actions(0,true)),["rent"]);
+assert.deepStrictEqual(Array.from(actions(0,null)),["rent","reserve"]);
+'''
+    subprocess.run([node, "-e", script], check=True, cwd=Path(__file__).resolve().parents[1])

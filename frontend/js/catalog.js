@@ -27,7 +27,7 @@
             const query = filterParams().toString();
             const response = await fetch(`/books${query ? `?${query}` : ""}`);
             if (!response.ok) throw new Error("Could not load books.");
-            const books = await response.json();
+            const books = await response.json(), readyBooks = await BookRent.readyBookIds();
             if (sequence !== requestNumber) return;
             const target = sessionStorage.getItem("aiTarget");
             const targetMatch = target && /^catalog-(?:rent|reserve)-book-(\d+)$/.exec(target);
@@ -54,8 +54,9 @@
                 const actions = document.createElement("div"); actions.className = "action-row book-actions";
                 const detail = document.createElement("a"); detail.className = "button-link button-secondary"; detail.href = `/book.html?id=${encodeURIComponent(book.id)}`; detail.textContent = "View details";
                 actions.appendChild(detail);
-                for (const action of ["rent", "reserve"]) {
-                    const button = document.createElement("button"); button.textContent = action === "rent" ? "Rent" : "Reserve";
+                const ready = readyBooks === null ? null : readyBooks.has(book.id);
+                for (const action of BookRent.bookActions(book.availableCopies, ready)) {
+                    const button = document.createElement("button"); button.textContent = action === "rent" ? (ready ? "Rent Reserved Copy" : "Rent") : "Reserve";
                     if (action === "reserve") button.className = "button-secondary";
                     button.dataset.aiTarget = `catalog-${action}-book-${book.id}`;
                     button.addEventListener("click", () => BookRent.bookAction(book.id, action, document.getElementById("pickup-location").value, loadBooks));

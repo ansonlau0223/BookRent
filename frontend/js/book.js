@@ -7,7 +7,8 @@
         try {
             const [bookResponse, reviewResponse] = await Promise.all([fetch(`/books/${id}`), fetch(`/books/${id}/reviews`)]);
             if (!bookResponse.ok || !reviewResponse.ok) throw new Error("Book not found or could not be loaded.");
-            const book = await bookResponse.json(), reviewData = await reviewResponse.json();
+            const book = await bookResponse.json(), reviewData = await reviewResponse.json(), readyBooks = await BookRent.readyBookIds();
+            const ready = readyBooks === null ? null : readyBooks.has(book.id);
             details.replaceChildren();
             const category = document.createElement("p"); category.className = "eyebrow"; category.textContent = book.genre;
             const label = document.createElement("p"); label.className = "eyebrow"; label.textContent = "Book Information";
@@ -24,8 +25,8 @@
             const pickupLabel = document.createElement("label"); pickupLabel.htmlFor = "pickup-location"; pickupLabel.textContent = "Pickup location (optional)";
             const pickup = document.createElement("input"); pickup.id = "pickup-location"; pickup.maxLength = 200; pickup.placeholder = "e.g. Front Desk";
             const buttons = document.createElement("div"); buttons.className = "action-row book-actions";
-            for (const action of ["rent", "reserve"]) {
-                const button = document.createElement("button"); button.textContent = action === "rent" ? "Rent" : "Reserve";
+            for (const action of BookRent.bookActions(book.availableCopies, ready)) {
+                const button = document.createElement("button"); button.textContent = action === "rent" ? (ready ? "Rent Reserved Copy" : "Rent") : "Reserve";
                 if (action === "reserve") button.className = "button-secondary";
                 button.dataset.aiTarget = `catalog-${action}-book-${id}`;
                 button.addEventListener("click", () => BookRent.bookAction(id, action, pickup.value, load)); buttons.appendChild(button);
@@ -37,6 +38,10 @@
             document.dispatchEvent(new Event("bookrent:page-ready"));
         } catch (error) { details.textContent = error.message || "Could not load book."; }
     }
+    BookRent.authReady.then(user => {
+        document.getElementById("review-form").hidden = !user;
+        document.getElementById("review-login").hidden = !!user;
+    });
     document.getElementById("review-form").addEventListener("submit", async event => {
         event.preventDefault(); if (!id || !BookRent.requireLogin("Please log in to write a review.")) return;
         try {

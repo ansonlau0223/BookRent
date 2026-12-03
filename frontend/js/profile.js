@@ -69,6 +69,16 @@
             addField(grid, "Book ID", reservation.bookId); addField(grid, "Queue position", reservation.queuePosition ?? "-");
             if (reservation.status === "ready" && reservation.bookCopyId) addField(grid, "Reserved copy", reservation.bookCopyId);
             card.append(heading, BookRent.badge(reservation.status), grid);
+            if (reservation.status === "ready") {
+                const explanation = document.createElement("p"); explanation.textContent = "Your reserved copy is ready. Rent it to confirm the rental and collect it.";
+                const rent = document.createElement("button"); rent.type = "button"; rent.textContent = "Rent now";
+                rent.addEventListener("click", async () => {
+                    rent.disabled = true;
+                    try { await BookRent.bookAction(reservation.bookId, "rent", null, refresh); }
+                    finally { rent.disabled = false; }
+                });
+                card.append(explanation, rent);
+            }
             if (["waiting", "ready"].includes(reservation.status)) {
                 const button = document.createElement("button"); button.type = "button"; button.className = "button-danger"; button.textContent = "Cancel Reservation";
                 button.addEventListener("click", async () => {
