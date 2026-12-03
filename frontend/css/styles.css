@@ -134,3 +134,4 @@ input[type="checkbox"] { width: auto; margin: 0 .4rem 0 0; }
 
 .filter-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr)); gap: .5rem 1rem; align-items: start; }
 .filter-grid label { margin: 0; } .filter-grid input, .filter-grid select { display: block; margin-top: .3rem; }
+.admin-list { overflow-x: auto; }

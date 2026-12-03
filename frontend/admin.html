@@ -7,26 +7,26 @@
             <p><a class="button-link" href="/admin-book.html">Add Book</a></p>
             <label for="filter-catalog">Search title, author, ID, genre, tag or copy status</label><input type="search" id="filter-catalog" data-filter-for="catalog">
             <label for="catalog-availability">Copy availability</label><select id="catalog-availability"><option value="">All</option><option value="available">Available</option><option value="rented">Rented</option><option value="reserved">Reserved</option></select>
-            <div id="catalog" class="admin-list"></div>
+            <label>Genre<select id="catalog-genre"><option value="">All</option></select></label><label>Tag<select id="catalog-tag"><option value="">All</option></select></label><button type="button" data-clear="catalog">Clear filters</button><p id="count-catalog" role="status"></p><div id="catalog" class="admin-list"></div>
         </details>
         <details class="admin-section" data-ai-target="admin-rentals"><summary>Active Rentals</summary>
             <label for="filter-rentals">Search rental, user, book, copy, status or due date</label><input type="search" id="filter-rentals" data-filter-for="rentals">
-            <div id="rentals" class="admin-list"></div>
+            <label>Due date from<input type="date" id="rentals-from"></label><label>Due date to<input type="date" id="rentals-to"></label><button type="button" data-clear="rentals">Clear filters</button><p id="count-rentals" role="status"></p><div id="rentals" class="admin-list"></div>
         </details>
         <details class="admin-section" data-ai-target="admin-overdue"><summary>Overdue Rentals</summary>
             <label for="filter-overdue">Search overdue rental, user, book or copy</label><input type="search" id="filter-overdue" data-filter-for="overdue">
-            <div id="overdue" class="admin-list"></div>
+            <label>Due date from<input type="date" id="overdue-from"></label><label>Due date to<input type="date" id="overdue-to"></label><button type="button" data-clear="overdue">Clear filters</button><p id="count-overdue" role="status"></p><div id="overdue" class="admin-list"></div>
         </details>
         <details class="admin-section" data-ai-target="admin-reservations"><summary>Reservations</summary>
             <label for="filter-reservations">Search reservation, user, book or status</label><input type="search" id="filter-reservations" data-filter-for="reservations">
-            <div id="reservations" class="admin-list"></div>
+            <label>Status<select id="reservations-status"><option value="">All</option><option>waiting</option><option>ready</option><option>fulfilled</option><option>cancelled</option><option>cancelled_by_admin</option></select></label><button type="button" data-clear="reservations">Clear filters</button><p id="count-reservations" role="status"></p><div id="reservations" class="admin-list"></div>
         </details>
         <details class="admin-section" data-ai-target="admin-users"><summary>Users</summary>
             <label for="filter-users">Search user ID, email or role</label><input type="search" id="filter-users" data-filter-for="users">
-            <div id="users" class="admin-list"></div>
+            <label>Role<select id="users-role"><option value="">All</option><option>user</option><option>admin</option></select></label><button type="button" data-clear="users">Clear filters</button><p id="count-users" role="status"></p><div id="users" class="admin-list"></div>
         </details>
         <details class="admin-section" data-ai-target="admin-failed-emails"><summary>Failed Emails</summary>
-            <label for="filter-failed-emails">Search recipient, subject or retry count</label><input type="search" id="filter-failed-emails" data-filter-for="failed-emails">
+            <label for="filter-failed-emails">Search recipient</label><input type="search" id="filter-failed-emails" data-filter-for="failed-emails"><label>Subject<input type="search" id="emails-subject"></label><label>Retry count<input type="number" min="0" id="emails-retry"></label><button type="button" data-clear="failed-emails">Clear filters</button><p id="count-failed-emails" role="status"></p>
             <div id="failed-emails" class="admin-list"></div>
         </details>
     </main>

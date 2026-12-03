@@ -195,3 +195,31 @@ def test_manual_resolution_and_queue_counts(client_db, monkeypatch):
         assert client.post(f"/admin/failed-emails/{record.id}/mark-manually-sent").status_code == 409
     app.dependency_overrides[get_current_user] = lambda: user
     assert client.post(f"/admin/failed-emails/{job.id}/mark-manually-sent").status_code == 403
+
+
+def test_catalog_filter_combinations_and_sort_options(client_db):
+    from app.models.review import Review
+    client, db, _ = client_db
+    beginner, advanced = Tag(name="beginner"), Tag(name="advanced")
+    books = [
+        Book(id=1, title="Alpha", author="A", genre="Computing", publication_year=2020, description="keyword", tags=[beginner]),
+        Book(id=2, title="Beta", author="B", genre="Computing", publication_year=2024, description="keyword", tags=[advanced]),
+        Book(id=3, title="Gamma", author="C", genre="Fiction", publication_year=2010, description="story", tags=[beginner]),
+    ]
+    db.add_all(books); db.flush()
+    db.add_all([BookCopy(id="a", book_id=1, status="available"), BookCopy(id="b", book_id=1, status="available"), BookCopy(id="c", book_id=2, status="rented"), BookCopy(id="d", book_id=3, status="available"), Review(user_id=1, book_id=1, rating=4), Review(user_id=1, book_id=2, rating=5), Review(user_id=1, book_id=3, rating=3)])
+    db.commit()
+    def ids(params):
+        response = client.get("/books", params=params)
+        assert response.status_code == 200
+        return [book["id"] for book in response.json()]
+    assert ids({"search": "story"}) == [3]
+    assert ids({"genre": "Computing"}) == [1, 2]
+    assert ids({"tag": "beginner"}) == [1, 3]
+    assert ids({"available": "false"}) == [2]
+    assert ids({"minYear": 2021}) == [2]
+    assert ids({"minRating": 4}) == [1, 2]
+    assert ids({"search": "keyword", "genre": "Computing", "tag": "beginner", "available": "true", "minYear": 2020, "minRating": 4, "sort": "rating_desc"}) == [1]
+    assert ids({"genre": "Fiction", "tag": "advanced"}) == []
+    for sort, expected in {"rating_desc": [2, 1, 3], "year_desc": [2, 1, 3], "year_asc": [3, 1, 2], "title_asc": [1, 2, 3], "availability_desc": [1, 3, 2]}.items():
+        assert ids({"sort": sort}) == expected

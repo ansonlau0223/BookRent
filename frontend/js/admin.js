@@ -20,12 +20,17 @@
             return response.json();
         }
 
-        function addLine(container, text) {
-            const line = document.createElement("p");
-            line.textContent = text;
-            line.dataset.search = text.toLowerCase();
-            container.appendChild(line);
-            return line;
+        function makeTable(container, headings) {
+            container.replaceChildren();
+            const table = document.createElement("table"), head = document.createElement("thead"), header = document.createElement("tr");
+            for (const heading of headings) { const cell = document.createElement("th"); cell.scope = "col"; cell.textContent = heading; header.appendChild(cell); }
+            head.appendChild(header); table.append(head, document.createElement("tbody")); container.appendChild(table);
+            return table.tBodies[0];
+        }
+        function addRow(body, values, data) {
+            const row = document.createElement("tr");
+            for (const value of values) { const cell = document.createElement("td"); cell.textContent = value ?? "-"; row.appendChild(cell); }
+            Object.assign(row.dataset, data); body.appendChild(row); return row;
         }
 
         function addButton(line, label, action) {
@@ -42,16 +47,46 @@
             line.appendChild(button);
         }
 
+        const controls = {
+            catalog: ["filter-catalog", "catalog-availability", "catalog-genre", "catalog-tag"],
+            rentals: ["filter-rentals", "rentals-from", "rentals-to"],
+            overdue: ["filter-overdue", "overdue-from", "overdue-to"],
+            reservations: ["filter-reservations", "reservations-status"],
+            users: ["filter-users", "users-role"],
+            "failed-emails": ["filter-failed-emails", "emails-subject", "emails-retry"]
+        };
+        const value = id => document.getElementById(id).value.trim().toLowerCase();
         function filterList(id) {
-            const query = document.getElementById(`filter-${id}`).value.trim().toLowerCase();
-            const availability = id === "catalog" ? document.getElementById("catalog-availability").value : "";
-            document.getElementById(id).querySelectorAll("p[data-search]").forEach(row => {
-                row.hidden = !row.dataset.search.includes(query) || (availability && !row.dataset.availability?.split(" ").includes(availability));
+            const query = value(`filter-${id}`), rows = [...document.querySelectorAll(`#${id} tbody tr`)];
+            let shown = 0;
+            for (const row of rows) {
+                const d = row.dataset;
+                let match = d.search.includes(query);
+                if (id === "catalog") match = match && (!value("catalog-availability") || d.availability.split(" ").includes(value("catalog-availability"))) && (!value("catalog-genre") || d.genre === value("catalog-genre")) && (!value("catalog-tag") || JSON.parse(d.tags).includes(value("catalog-tag")));
+                if (id === "rentals" || id === "overdue") match = match && (!value(`${id}-from`) || d.due >= value(`${id}-from`)) && (!value(`${id}-to`) || d.due <= value(`${id}-to`));
+                if (id === "reservations") match = match && (!value("reservations-status") || d.status === value("reservations-status"));
+                if (id === "users") match = match && (!value("users-role") || d.role === value("users-role"));
+                if (id === "failed-emails") match = d.recipient.includes(query) && d.subject.includes(value("emails-subject")) && (!value("emails-retry") || d.retry === value("emails-retry"));
+                row.hidden = !match; if (match) shown++;
+            }
+            document.getElementById(`count-${id}`).textContent = `Showing ${shown} of ${rows.length}`;
+            let empty = document.getElementById(`empty-${id}`);
+            if (!empty) { empty = document.createElement("p"); empty.id = `empty-${id}`; document.getElementById(id).appendChild(empty); }
+            empty.textContent = shown ? "" : "No matching records.";
+        }
+        for (const [id, inputs] of Object.entries(controls)) {
+            for (const input of inputs) document.getElementById(input).addEventListener("input", () => filterList(id));
+            document.querySelector(`[data-clear="${id}"]`).addEventListener("click", () => {
+                for (const input of inputs) document.getElementById(input).value = "";
+                filterList(id);
             });
         }
-        document.querySelectorAll("[data-filter-for]").forEach(input => input.addEventListener("input", () => filterList(input.dataset.filterFor)));
-
-        document.getElementById("catalog-availability").addEventListener("change", () => filterList("catalog"));
+        function setOptions(id, values) {
+            const select = document.getElementById(id), previous = select.value;
+            select.replaceChildren(new Option("All", ""));
+            for (const item of [...new Set(values.filter(Boolean))].sort()) select.add(new Option(item, item.toLowerCase()));
+            select.value = previous;
+        }
 
         async function loadDashboard() {
             const data = await request("/admin/dashboard");
@@ -70,39 +105,36 @@
         }
 
         async function loadCatalog() {
-            const books = await request("/admin/books");
-            const container = document.getElementById("catalog");
-            container.replaceChildren();
-            if (!books.length) addLine(container, "No books.");
+            const books = await request("/admin/books"), container = document.getElementById("catalog");
+            setOptions("catalog-genre", books.map(book => book.genre));
+            setOptions("catalog-tag", books.flatMap(book => book.tags));
+            const body = makeTable(container, ["ID", "Title", "Author", "Genre", "Copies", "Actions"]);
             for (const book of books) {
-                const line = addLine(container, `ID ${book.id} | ${book.title} | ${book.author} | ${book.genre} | ${book.publicationYear} | Tags: ${book.tags.join(", ")} | Copies: ${book.totalCopies} | Available: ${book.availableCopies} | Rented: ${book.rentedCopies} | Reserved: ${book.reservedCopies}`);
-                line.dataset.availability = ["available", "rented", "reserved"].filter(status => book[`${status}Copies`] > 0).join(" ");
-                addButton(line, "Edit Book", () => BookRent.go(`/admin-book.html?id=${book.id}`));
-                addButton(line, "Add Copy", () => performAction(`/admin/books/${book.id}/copies`, "Copy added.", async () => Promise.all([loadCatalog(), loadDashboard()])));
+                const search = `${book.id} ${book.title} ${book.author} ${book.genre} ${book.tags.join(" ")} ${book.copies.map(copy => `${copy.bookCopyId} ${copy.status}`).join(" ")}`.toLowerCase();
+                const row = addRow(body, [book.id, book.title, book.author, book.genre, `${book.totalCopies} total; ${book.availableCopies} available; ${book.rentedCopies} rented; ${book.reservedCopies} reserved`, ""], {
+                    search, genre: book.genre.toLowerCase(), tags: JSON.stringify(book.tags.map(tag => tag.toLowerCase())),
+                    availability: ["available", "rented", "reserved"].filter(status => book[`${status}Copies`] > 0).join(" ")
+                });
+                const actions = row.lastElementChild;
+                addButton(actions, "Edit Book", () => BookRent.go(`/admin-book.html?id=${book.id}`));
+                addButton(actions, "Add Copy", () => performAction(`/admin/books/${book.id}/copies`, "Copy added.", async () => Promise.all([loadCatalog(), loadDashboard()])));
                 for (const copy of book.copies) {
-                    const copyLine = addLine(container, `Copy ${copy.bookCopyId} | ${copy.status}`);
-                    copyLine.dataset.search += " " + line.dataset.search;
-                    copyLine.dataset.availability = copy.status;
-                    if (copy.status === "available") {
-                        addButton(copyLine, "Retire Copy", () => performAction(`/admin/book-copies/${encodeURIComponent(copy.bookCopyId)}`, "Copy retired.", async () => Promise.all([loadCatalog(), loadDashboard()]), "DELETE"));
-                    }
+                    const line = document.createElement("div"); line.textContent = `Copy ${copy.bookCopyId}: ${copy.status}`; actions.appendChild(line);
+                    if (copy.status === "available") addButton(line, "Retire Copy", () => performAction(`/admin/book-copies/${encodeURIComponent(copy.bookCopyId)}`, "Copy retired.", async () => Promise.all([loadCatalog(), loadDashboard()]), "DELETE"));
                 }
             }
             filterList("catalog");
         }
 
         async function loadRentals(path, containerId) {
-            const rentals = await request(path);
-            const container = document.getElementById(containerId);
-            container.replaceChildren();
-            if (!rentals.length) addLine(container, "No rentals.");
+            const rentals = await request(path), body = makeTable(document.getElementById(containerId), ["ID", "User", "Book", "Copy", "Due", "Pickup", "Actions"]);
             for (const rental of rentals) {
-                const line = addLine(container, `Rental ${rental.id} | User ${rental.userId} ${userEmails.get(rental.userId) || ""} | Book ${rental.bookId} ${bookNames.get(rental.bookId) || ""} | Copy ${rental.bookCopyId} | Due ${rental.dueDate} | ${rental.status}`);
-                if (rental.pickupLocation) {
-                    line.appendChild(document.createTextNode(` | Pickup: ${rental.pickupLocation}`));
-                }
-                addButton(line, "Confirm Return", () => performAction(`/admin/rentals/${rental.id}/return`, "Rental returned.", refreshRentals));
-                addButton(line, "Admin Cancel", () => performAction(`/admin/rentals/${rental.id}/cancel`, "Rental cancelled.", refreshRentals));
+                const user = `${rental.userId} ${userEmails.get(rental.userId) || ""}`, book = `${rental.bookId} ${bookNames.get(rental.bookId) || ""}`;
+                const row = addRow(body, [rental.id, user, book, rental.bookCopyId, rental.dueDate, rental.pickupLocation || "-", ""], {
+                    search: `${rental.id} ${user} ${book} ${rental.bookCopyId} ${rental.status} ${rental.dueDate} ${rental.pickupLocation || ""}`.toLowerCase(), due: (rental.dueDate || "").slice(0, 10)
+                });
+                addButton(row.lastElementChild, "Confirm Return", () => performAction(`/admin/rentals/${rental.id}/return`, "Rental returned.", refreshRentals));
+                addButton(row.lastElementChild, "Admin Cancel", () => performAction(`/admin/rentals/${rental.id}/cancel`, "Rental cancelled.", refreshRentals));
             }
             filterList(containerId);
         }
@@ -112,37 +144,28 @@
         }
 
         async function loadReservations() {
-            const reservations = await request("/admin/reservations");
-            const container = document.getElementById("reservations");
-            container.replaceChildren();
-            if (!reservations.length) addLine(container, "No reservations.");
+            const reservations = await request("/admin/reservations"), body = makeTable(document.getElementById("reservations"), ["ID", "User", "Book", "Status", "Copy", "Actions"]);
             for (const reservation of reservations) {
-                const line = addLine(container, `Reservation ${reservation.id} | User ${reservation.userId} ${userEmails.get(reservation.userId) || ""} | Book ${reservation.bookId} ${bookNames.get(reservation.bookId) || ""} | ${reservation.status}`);
-                if (reservation.status === "waiting" || reservation.status === "ready") {
-                    addButton(line, "Cancel", () => performAction(`/admin/reservations/${reservation.id}/cancel`, "Reservation cancelled.", async () => Promise.all([loadDashboard(), loadReservations(), loadUsers()])));
-                }
+                const user = `${reservation.userId} ${userEmails.get(reservation.userId) || ""}`, book = `${reservation.bookId} ${bookNames.get(reservation.bookId) || ""}`;
+                const copy = reservation.bookCopyId || "-";
+                const row = addRow(body, [reservation.id, user, book, reservation.status, copy, ""], { search: `${reservation.id} ${user} ${book} ${reservation.status} ${copy}`.toLowerCase(), status: reservation.status });
+                if (["waiting", "ready"].includes(reservation.status)) addButton(row.lastElementChild, "Cancel", () => performAction(`/admin/reservations/${reservation.id}/cancel`, "Reservation cancelled.", async () => Promise.all([loadDashboard(), loadReservations(), loadUsers()])));
             }
             filterList("reservations");
         }
 
         async function loadUsers() {
-            const users = await request("/admin/users");
-            const container = document.getElementById("users");
-            container.replaceChildren();
-            if (!users.length) addLine(container, "No users.");
-            for (const user of users) addLine(container, `ID ${user.id} | ${user.email} | ${user.role} | Active rentals: ${user.activeRentals} | Active reservations: ${user.activeReservations}`);
+            const users = await request("/admin/users"), body = makeTable(document.getElementById("users"), ["ID", "Email", "Role", "Active rentals", "Active reservations"]);
+            for (const user of users) addRow(body, [user.id, user.email, user.role, user.activeRentals, user.activeReservations], { search: `${user.id} ${user.email} ${user.role}`.toLowerCase(), role: user.role });
             filterList("users");
         }
 
         async function loadFailedEmails() {
-            const jobs = await request("/admin/failed-emails");
-            const container = document.getElementById("failed-emails");
-            container.replaceChildren();
-            if (!jobs.length) addLine(container, "No failed emails.");
+            const jobs = await request("/admin/failed-emails"), body = makeTable(document.getElementById("failed-emails"), ["ID", "Recipient", "Subject", "Retry count", "Created", "Next attempt", "Actions"]);
             for (const job of jobs) {
-                const line = addLine(container, `ID ${job.id} | ${job.recipient} | ${job.subject} | ${job.status} | Retry count: ${job.retryCount} | Created: ${job.createdAt || "-"} | Next attempt: ${job.nextAttemptAt || "-"}`);
-                addButton(line, "Retry", () => performAction(`/admin/failed-emails/${job.id}/retry`, "Email retry completed.", async () => Promise.all([loadDashboard(), loadFailedEmails()])));
-                addButton(line, "Mark as Manually Sent", () => performAction(`/admin/failed-emails/${job.id}/mark-manually-sent`, "Email marked as manually sent.", async () => Promise.all([loadDashboard(), loadFailedEmails()])));
+                const row = addRow(body, [job.id, job.recipient, job.subject, job.retryCount, job.createdAt || "-", job.nextAttemptAt || "-", ""], { search: "", recipient: job.recipient.toLowerCase(), subject: job.subject.toLowerCase(), retry: String(job.retryCount) });
+                addButton(row.lastElementChild, "Retry", () => performAction(`/admin/failed-emails/${job.id}/retry`, "Email retry completed.", async () => Promise.all([loadDashboard(), loadFailedEmails()])));
+                addButton(row.lastElementChild, "Mark as Manually Sent", () => performAction(`/admin/failed-emails/${job.id}/mark-manually-sent`, "Email marked as manually sent.", async () => Promise.all([loadDashboard(), loadFailedEmails()])));
             }
             filterList("failed-emails");
         }

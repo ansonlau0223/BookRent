@@ -14,8 +14,32 @@
     function render() {
         const rentalList = byId("profile-rentals"), reservationList = byId("profile-reservations");
         rentalList.replaceChildren(); reservationList.replaceChildren();
-        const visibleRentals = rentals.filter(item => matches(item, byId("rental-search").value, byId("rental-status").value, item.bookCopyId));
+        const from = byId("rental-due-from").value, to = byId("rental-due-to").value;
+        const title = item => (titles.get(item.bookId) || `Book ${item.bookId}`).toLowerCase();
+        const compareText = (a, b) => String(a ?? "").localeCompare(String(b ?? ""));
+        const visibleRentals = rentals.filter(item => {
+            const due = (item.dueDate || "").slice(0, 10);
+            return matches(item, byId("rental-search").value, byId("rental-status").value, item.bookCopyId)
+                && (!from || (due && due >= from)) && (!to || (due && due <= to));
+        });
+        const rentalSort = byId("rental-sort").value;
+        visibleRentals.sort((a, b) => {
+            switch (rentalSort) {
+                case "due-desc": return compareText(b.dueDate, a.dueDate);
+                case "start-desc": return compareText(b.startDate, a.startDate);
+                case "start-asc": return compareText(a.startDate, b.startDate);
+                case "title": return compareText(title(a), title(b));
+                case "status": return compareText(a.status, b.status);
+                default: return compareText(a.dueDate, b.dueDate);
+            }
+        });
         const visibleReservations = reservations.filter(item => matches(item, byId("reservation-search").value, byId("reservation-status").value));
+        const reservationSort = byId("reservation-sort").value;
+        visibleReservations.sort((a, b) => {
+            if (reservationSort === "title") return compareText(title(a), title(b));
+            if (reservationSort === "status") return compareText(a.status, b.status);
+            return (a.queuePosition ?? Infinity) - (b.queuePosition ?? Infinity);
+        });
         if (!visibleRentals.length) rentalList.textContent = "No matching rentals.";
         for (const rental of visibleRentals) {
             const card = document.createElement("article"); card.className = "record";
@@ -65,6 +89,16 @@
         if (profile.reviewCount != null) addField(summary, "Reviews", profile.reviewCount);
         byId("profile-summary").replaceChildren(summary); render();
     }
-    for (const id of ["rental-search", "rental-status", "reservation-search", "reservation-status"]) byId(id).addEventListener(id.endsWith("status") ? "change" : "input", render);
+    for (const id of ["rental-search", "rental-status", "rental-due-from", "rental-due-to", "rental-sort", "reservation-search", "reservation-status", "reservation-sort"]) {
+        byId(id).addEventListener("input", render);
+    }
+    byId("clear-rentals").addEventListener("click", () => {
+        for (const id of ["rental-search", "rental-status", "rental-due-from", "rental-due-to"]) byId(id).value = "";
+        byId("rental-sort").value = "due-asc"; render();
+    });
+    byId("clear-reservations").addEventListener("click", () => {
+        for (const id of ["reservation-search", "reservation-status"]) byId(id).value = "";
+        byId("reservation-sort").value = "queue"; render();
+    });
     try { await refresh(); } catch (error) { BookRent.show("message", error.message || "Unable to load profile."); }
 })();
