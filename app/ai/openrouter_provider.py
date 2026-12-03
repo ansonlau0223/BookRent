@@ -153,7 +153,6 @@ class OpenRouterProvider(AIProvider):
             context_text = (
                 "\n\nCURRENT PAGE STATE\n"
                 f"Logged in: {page_context.loggedIn}\n"
-                f"Verified role: {page_context.role}\n"
                 f"Current page: {page_context.currentPage}\n"
                 "Visible UI targets:\n"
                 + "\n".join(
@@ -207,21 +206,15 @@ For WEBSITE_GUIDANCE:
   Contains account information,
   My Rentals and My Reservations.
 
-  /admin.html
-  Admin dashboard page.
-  Contains admin-only system management.
-  Only guide users there if they are an admin.
-
 - If the requested feature is on the current page,
   set page to null and return the UI target.
 
 - If the requested feature is on another page,
   return that page path and the target on that page.
 
-- Only guide a user to the admin page when Verified role is admin.
-- Known admin targets: admin-dashboard, admin-rentals, admin-overdue,
-  admin-reservations, admin-users, admin-failed-emails, admin-catalog.
-- Use admin-catalog for managing books or adding physical copies.
+- For administrative requests or requests to cancel another user's rental,
+  explain briefly that the assistant only supports user-facing BookRent functions.
+  Set page and target to null.
 
 - Known profile targets:
   profile
@@ -299,8 +292,7 @@ Always give a short helpful message.
                                 "/login.html",
                                 "/register.html",
                                 "/book.html",
-                                "/profile.html",
-                                "/admin.html"
+                                "/profile.html"
                             ]
                         },
                         {

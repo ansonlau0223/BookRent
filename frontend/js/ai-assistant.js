@@ -4,10 +4,13 @@
     let history = [];
     try { const saved = JSON.parse(sessionStorage.getItem(KEY) || "[]"); if (Array.isArray(saved)) history = saved.slice(-40); } catch { history = []; }
     const save = () => sessionStorage.setItem(KEY, JSON.stringify(history.slice(-40)));
-    const allowed = new Set(["/", "/index.html", "/login.html", "/register.html", "/book.html", "/profile.html", "/admin.html"]);
+    const allowed = new Set(["/", "/index.html", "/login.html", "/register.html", "/book.html", "/profile.html"]);
     let panel, log, input, toggle;
     function pendingTarget() {
         const target = sessionStorage.getItem("aiTarget");
+        if (target && target.trim().toLowerCase().startsWith("admin")) {
+            sessionStorage.removeItem("aiTarget"); return;
+        }
         if (target && BookRent.highlight(target)) sessionStorage.removeItem("aiTarget");
     }
     function setOpen(open) {
@@ -41,13 +44,13 @@
         log.scrollTop = log.scrollHeight;
     }
     function navigate(page, target) {
+        if (target && target.trim().toLowerCase().startsWith("admin")) return;
         let path = page;
         if (!path && target && !BookRent.highlight(target)) {
             if (target === "login") path = "/login.html";
             else if (target === "register") path = "/register.html";
             else if (target === "refresh-books" || target.startsWith("catalog-")) path = "/";
             else if (target.startsWith("profile")) path = "/profile.html";
-            else if (target.startsWith("admin-")) path = "/admin.html";
         }
         if (path) {
             const destination = new URL(path, window.location.origin);
@@ -66,7 +69,8 @@
         input.value = ""; history.push({ role: "user", message }); save(); render();
         const targets = Array.from(document.querySelectorAll("[data-ai-target]"))
             .filter(el => el.getClientRects().length && !el.closest("[hidden]"))
-            .map(el => el.dataset.aiTarget);
+            .map(el => el.dataset.aiTarget)
+            .filter(target => !target.toLowerCase().startsWith("admin"));
         try {
             const response = await BookRent.authFetch("/ai/assistant", {
                 method: "POST", headers: { "Content-Type": "application/json" },

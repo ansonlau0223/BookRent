@@ -122,17 +122,16 @@ def test_retired_copy_is_not_rentable_and_metadata_edit_keeps_copies(client_db):
     assert client.get("/admin/books").json()[0]["availableCopies"] == 0
 
 
-def test_rule_based_admin_catalog_guidance_is_role_restricted():
+def test_rule_based_assistant_excludes_admin_guidance():
     from app.ai.rule_based_provider import RuleBasedProvider
     from app.schemas.ai_search import AIPageContext
     provider = RuleBasedProvider()
-    admin = AIPageContext(loggedIn=True, visibleTargets=[], role="admin")
-    user = AIPageContext(loggedIn=True, visibleTargets=[], role="user")
-    for query in ("Where can I manage books?", "Where do I add a book?", "How do I add another copy?"):
-        guidance = provider.handle_message(query, page_context=admin)
-        assert (guidance.page, guidance.target) == ("/admin.html", "admin-catalog")
-        guidance = provider.handle_message(query, page_context=user)
-        assert guidance.page != "/admin.html" and guidance.target != "admin-catalog"
+    for role in ("admin", "user"):
+        context = AIPageContext(loggedIn=True, visibleTargets=[], role=role)
+        for query in ("Where do admins manage books?", "How do I add a book?", "How do I add another copy?"):
+            guidance = provider.handle_message(query, page_context=context)
+            assert guidance.page is None and guidance.target is None
+            assert "user-facing" in guidance.message
 
 
 def test_unused_available_copy_can_be_retired(client_db):

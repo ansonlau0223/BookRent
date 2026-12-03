@@ -5,6 +5,7 @@ from app.db.session import get_db
 from app.schemas.ai_search import AISearchRequest
 from app.api.dependencies import bearer_scheme, get_current_user
 from app.services.ai_service import handle_ai_message
+from app.ai.scope import is_admin_request, is_user_page, safe_assistant_result, scope_response
 
 
 router = APIRouter(
@@ -31,18 +32,19 @@ def ai_assistant(
     if request.pageContext is not None:
         request.pageContext.role = role
         request.pageContext.loggedIn = role is not None
+        request.pageContext.visibleTargets = [
+            target for target in request.pageContext.visibleTargets
+            if not target.strip().lower().startswith("admin")
+        ]
+        if request.pageContext.currentPage and not is_user_page(request.pageContext.currentPage):
+            request.pageContext.currentPage = None
+
+    if is_admin_request(request.query):
+        return {**scope_response().model_dump(), "books": []}
 
     result = handle_ai_message(
         db=db,
         message=request.query,
         page_context=request.pageContext
     )
-    if role != "admin" and (
-        result.get("page") == "/admin.html"
-        or (result.get("target") or "").startswith("admin-")
-    ):
-        result["page"] = None
-        result["target"] = None
-        result["message"] = "Admin functions are available to administrators only."
-
-    return result
+    return safe_assistant_result(result)
