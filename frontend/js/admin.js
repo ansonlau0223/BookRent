@@ -55,10 +55,11 @@
             users: ["filter-users", "users-role"],
             "failed-emails": ["filter-failed-emails", "emails-subject", "emails-retry"]
         };
+        const pagers = Object.fromEntries(Object.keys(controls).map(id => [id, BookRent.createPager(document.getElementById(id), () => filterList(id))]));
         const value = id => document.getElementById(id).value.trim().toLowerCase();
         function filterList(id) {
             const query = value(`filter-${id}`), rows = [...document.querySelectorAll(`#${id} tbody tr`)];
-            let shown = 0;
+            const matches = [];
             for (const row of rows) {
                 const d = row.dataset;
                 let match = d.search.includes(query);
@@ -67,18 +68,19 @@
                 if (id === "reservations") match = match && (!value("reservations-status") || d.status === value("reservations-status"));
                 if (id === "users") match = match && (!value("users-role") || d.role === value("users-role"));
                 if (id === "failed-emails") match = d.recipient.includes(query) && d.subject.includes(value("emails-subject")) && (!value("emails-retry") || d.retry === value("emails-retry"));
-                row.hidden = !match; if (match) shown++;
+                row.hidden = true; if (match) matches.push(row);
             }
-            document.getElementById(`count-${id}`).textContent = `Showing ${shown} of ${rows.length}`;
+            for (const row of pagers[id].slice(matches)) row.hidden = false;
+            document.getElementById(`count-${id}`).textContent = `Matching ${matches.length} of ${rows.length}`;
             let empty = document.getElementById(`empty-${id}`);
             if (!empty) { empty = document.createElement("p"); empty.id = `empty-${id}`; document.getElementById(id).appendChild(empty); }
-            empty.textContent = shown ? "" : "No matching records.";
+            empty.textContent = matches.length ? "" : "No matching records.";
         }
         for (const [id, inputs] of Object.entries(controls)) {
-            for (const input of inputs) document.getElementById(input).addEventListener("input", () => filterList(id));
+            for (const input of inputs) document.getElementById(input).addEventListener("input", () => { pagers[id].reset(); filterList(id); });
             document.querySelector(`[data-clear="${id}"]`).addEventListener("click", () => {
                 for (const input of inputs) document.getElementById(input).value = "";
-                filterList(id);
+                pagers[id].reset(); filterList(id);
             });
         }
         function setOptions(id, values) {

@@ -3,6 +3,7 @@
     const byId = id => document.getElementById(id);
     const fields = {search: "search", genre: "genre", available: "availability", minYear: "min-year", minRating: "min-rating", sort: "sort"};
     let requestNumber = 0;
+    const pager = BookRent.createPager(list, loadBooks);
     function readUrl() {
         const params = new URLSearchParams(location.search);
         for (const [key, id] of Object.entries(fields)) byId(id).value = params.get(key) || "";
@@ -26,8 +27,8 @@
             const books = await response.json();
             if (sequence !== requestNumber) return;
             list.replaceChildren(); byId("catalog-count").textContent = `Showing ${books.length} books`;
-            if (!books.length) { list.textContent = "No books match your filters."; document.dispatchEvent(new Event("bookrent:page-ready")); return; }
-            for (const book of books) {
+            if (!books.length) { pager.slice(books); list.textContent = "No books match your filters."; document.dispatchEvent(new Event("bookrent:page-ready")); return; }
+            for (const book of pager.slice(books)) {
                 const card = document.createElement("article"); card.className = "card book-card";
                 const category = document.createElement("p"); category.className = "eyebrow"; category.textContent = book.genre;
                 const title = document.createElement("h3"); BookRent.detailLink(book, title);
@@ -67,15 +68,15 @@
         } catch (error) { BookRent.show("message", error.message || "Could not load books."); }
     }
     byId("search-form").addEventListener("submit", event => {
-        event.preventDefault(); const query = filterParams().toString();
+        event.preventDefault(); pager.reset(); const query = filterParams().toString();
         history.pushState(null, "", location.pathname + (query ? `?${query}` : "")); loadBooks();
     });
     byId("clear-catalog").addEventListener("click", () => {
-        const pickup = byId("pickup-location").value; byId("search-form").reset(); byId("pickup-location").value = pickup;
+        pager.reset(); const pickup = byId("pickup-location").value; byId("search-form").reset(); byId("pickup-location").value = pickup;
         history.pushState(null, "", location.pathname); loadBooks();
     });
     byId("refresh-books-button").addEventListener("click", loadBooks);
     document.addEventListener("bookrent:refresh-catalog", loadBooks);
-    window.addEventListener("popstate", () => { readUrl(); loadBooks(); });
+    window.addEventListener("popstate", () => { pager.reset(); readUrl(); loadBooks(); });
     init();
 })();

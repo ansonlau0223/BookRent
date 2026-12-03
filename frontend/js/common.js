@@ -94,7 +94,23 @@
         element.className = `badge${types.includes(key) ? ` badge-${key}` : ""}`;
         return element;
     }
-    window.BookRent = { badge, token, setToken, go, authFetch, authReady, show, highlight, requireLogin, logout, detailLink, bookAction };
+    function createPager(anchor, onChange) {
+        let page = 1;
+        const controls = document.createElement("div"), count = document.createElement("span"), previous = document.createElement("button"), next = document.createElement("button"), position = document.createElement("span");
+        controls.className = "action-row"; previous.type = next.type = "button"; previous.textContent = "Previous"; next.textContent = "Next";
+        controls.append(count, previous, position, next); anchor.after(controls);
+        previous.addEventListener("click", () => { page--; onChange(); }); next.addEventListener("click", () => { page++; onChange(); });
+        return {
+            reset() { page = 1; },
+            slice(items) {
+                const pages = Math.max(1, Math.ceil(items.length / 30)); page = Math.min(Math.max(1, page), pages);
+                const start = (page - 1) * 30; count.textContent = items.length ? `Showing ${start + 1}–${Math.min(start + 30, items.length)} of ${items.length}` : "Showing 0 of 0";
+                position.textContent = `Page ${page} of ${pages}`; previous.disabled = page === 1; next.disabled = page === pages;
+                return items.slice(start, start + 30);
+            }
+        };
+    }
+    window.BookRent = { createPager, badge, token, setToken, go, authFetch, authReady, show, highlight, requireLogin, logout, detailLink, bookAction };
     document.addEventListener("DOMContentLoaded", () => {
         setupNav();
         document.querySelectorAll(".password-toggle").forEach(button => {

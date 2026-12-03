@@ -2,6 +2,7 @@
     if (!BookRent.requireLogin("Please log in to open your profile.")) return;
     let rentals = [], reservations = [], titles = new Map();
     const byId = id => document.getElementById(id);
+    const rentalPager = BookRent.createPager(byId("profile-rentals"), render), reservationPager = BookRent.createPager(byId("profile-reservations"), render);
     function addField(grid, label, value) {
         const field = document.createElement("div");
         const key = document.createElement("span"); key.className = "record-label"; key.textContent = label;
@@ -41,7 +42,7 @@
             return (a.queuePosition ?? Infinity) - (b.queuePosition ?? Infinity);
         });
         if (!visibleRentals.length) rentalList.textContent = "No matching rentals.";
-        for (const rental of visibleRentals) {
+        for (const rental of rentalPager.slice(visibleRentals)) {
             const card = document.createElement("article"); card.className = "record";
             const heading = document.createElement("h3"); heading.textContent = titles.get(rental.bookId) || `Book ${rental.bookId}`;
             const grid = document.createElement("div"); grid.className = "record-grid";
@@ -50,7 +51,7 @@
             card.append(heading, BookRent.badge(rental.status), grid); rentalList.appendChild(card);
         }
         if (!visibleReservations.length) reservationList.textContent = "No matching reservations.";
-        for (const reservation of visibleReservations) {
+        for (const reservation of reservationPager.slice(visibleReservations)) {
             const card = document.createElement("article"); card.className = "record";
             const heading = document.createElement("h3"); heading.textContent = titles.get(reservation.bookId) || `Book ${reservation.bookId}`;
             const grid = document.createElement("div"); grid.className = "record-grid";
@@ -90,15 +91,15 @@
         byId("profile-summary").replaceChildren(summary); render();
     }
     for (const id of ["rental-search", "rental-status", "rental-due-from", "rental-due-to", "rental-sort", "reservation-search", "reservation-status", "reservation-sort"]) {
-        byId(id).addEventListener("input", render);
+        byId(id).addEventListener("input", () => { (id.startsWith("rental-") ? rentalPager : reservationPager).reset(); render(); });
     }
     byId("clear-rentals").addEventListener("click", () => {
         for (const id of ["rental-search", "rental-status", "rental-due-from", "rental-due-to"]) byId(id).value = "";
-        byId("rental-sort").value = "due-asc"; render();
+        byId("rental-sort").value = "due-asc"; rentalPager.reset(); render();
     });
     byId("clear-reservations").addEventListener("click", () => {
         for (const id of ["reservation-search", "reservation-status"]) byId(id).value = "";
-        byId("reservation-sort").value = "queue"; render();
+        byId("reservation-sort").value = "queue"; reservationPager.reset(); render();
     });
     try { await refresh(); } catch (error) { BookRent.show("message", error.message || "Unable to load profile."); }
 })();
