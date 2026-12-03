@@ -30,6 +30,7 @@
                 case "start-desc": return compareText(b.startDate, a.startDate);
                 case "start-asc": return compareText(a.startDate, b.startDate);
                 case "title": return compareText(title(a), title(b));
+                case "title-desc": return compareText(title(b), title(a));
                 case "status": return compareText(a.status, b.status);
                 default: return compareText(a.dueDate, b.dueDate);
             }
@@ -38,6 +39,7 @@
         const reservationSort = byId("reservation-sort").value;
         visibleReservations.sort((a, b) => {
             if (reservationSort === "title") return compareText(title(a), title(b));
+            if (reservationSort === "title-desc") return compareText(title(b), title(a));
             if (reservationSort === "status") return compareText(a.status, b.status);
             return (a.queuePosition ?? Infinity) - (b.queuePosition ?? Infinity);
         });
