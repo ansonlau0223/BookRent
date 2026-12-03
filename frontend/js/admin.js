@@ -117,11 +117,7 @@
                 });
                 const actions = row.lastElementChild;
                 addButton(actions, "Edit Book", () => BookRent.go(`/admin-book.html?id=${book.id}`));
-                addButton(actions, "Add Copy", () => performAction(`/admin/books/${book.id}/copies`, "Copy added.", async () => Promise.all([loadCatalog(), loadDashboard()])));
-                for (const copy of book.copies) {
-                    const line = document.createElement("div"); line.textContent = `Copy ${copy.bookCopyId}: ${copy.status}`; actions.appendChild(line);
-                    if (copy.status === "available") addButton(line, "Retire Copy", () => performAction(`/admin/book-copies/${encodeURIComponent(copy.bookCopyId)}`, "Copy retired.", async () => Promise.all([loadCatalog(), loadDashboard()]), "DELETE"));
-                }
+                addButton(actions, "Manage Copies", () => BookRent.go(`/admin-copies.html?bookId=${book.id}`));
             }
             filterList("catalog");
         }

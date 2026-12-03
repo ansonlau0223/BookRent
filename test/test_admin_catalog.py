@@ -223,3 +223,17 @@ def test_catalog_filter_combinations_and_sort_options(client_db):
     assert ids({"genre": "Fiction", "tag": "advanced"}) == []
     for sort, expected in {"rating_desc": [2, 1, 3], "year_desc": [2, 1, 3], "year_asc": [3, 1, 2], "title_asc": [1, 2, 3], "availability_desc": [1, 3, 2]}.items():
         assert ids({"sort": sort}) == expected
+
+
+def test_admin_catalog_can_include_retired_copies(client_db):
+    client, db, user = client_db
+    book_id = client.post("/admin/books", json=BOOK).json()["id"]
+    copy_id = client.post(f"/admin/books/{book_id}/copies").json()["bookCopyId"]
+    assert client.delete(f"/admin/book-copies/{copy_id}").status_code == 200
+    default = client.get("/admin/books").json()[0]
+    assert default["copies"] == [] and default["totalCopies"] == 0
+    included = client.get("/admin/books", params={"includeRetired": "true"}).json()[0]
+    assert included["copies"] == [{"bookCopyId": copy_id, "status": "retired"}]
+    assert included["totalCopies"] == 0
+    app.dependency_overrides[get_current_user] = lambda: user
+    assert client.get("/admin/books", params={"includeRetired": "true"}).status_code == 403

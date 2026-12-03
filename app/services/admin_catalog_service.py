@@ -31,7 +31,7 @@ def resolve_tags(db: Session, names: list[str]):
     return tags
 
 
-def list_catalog(db: Session):
+def list_catalog(db: Session, include_retired: bool = False):
     books = (db.query(Book).options(selectinload(Book.tags), selectinload(Book.copies))
              .order_by(Book.id).all())
     result = []
@@ -46,7 +46,7 @@ def list_catalog(db: Session):
             "reservedCopies": counts["reserved"],
             "copies": [{"bookCopyId": copy.id, "status": copy.status}
                        for copy in sorted(book.copies, key=lambda item: item.id)
-                       if copy.status != "retired"]
+                       if include_retired or copy.status != "retired"]
         })
     return result
 

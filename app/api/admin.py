@@ -403,8 +403,8 @@ def get_all_users(
     return result
 
 @router.get("/books")
-def list_admin_books(current_admin: User = Depends(require_admin), db: Session = Depends(get_db)):
-    return admin_catalog_service.list_catalog(db)
+def list_admin_books(includeRetired: bool = False, current_admin: User = Depends(require_admin), db: Session = Depends(get_db)):
+    return admin_catalog_service.list_catalog(db, include_retired=includeRetired)
 
 
 @router.post("/books", status_code=201)

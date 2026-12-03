@@ -1,0 +1,9 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>BookRent - Manage Copies</title><link rel="stylesheet" href="/css/styles.css"><script defer src="/js/common.js"></script><script defer src="/js/admin-copies.js"></script></head>
+<body><header><nav id="site-nav" aria-label="Main navigation"></nav></header><main>
+<p><a href="/admin.html">Back to Admin</a></p><p id="message" class="status" role="status" aria-live="polite">Checking admin access...</p>
+<section id="copy-controls" hidden><h1>Manage Copies</h1><h2 id="book-title"></h2><p id="book-id"></p><p id="copy-summary"></p>
+<button id="add-copy" type="button">Add Copy</button>
+<div class="filter-row"><label>Search Copy ID<input type="search" id="copy-search"></label><label>Status<select id="copy-status"><option value="">All</option><option value="available">Available</option><option value="rented">Rented</option><option value="reserved">Reserved</option><option value="retired">Retired</option></select></label><label>Sort<select id="copy-sort"><option value="id-asc">Copy ID ascending</option><option value="id-desc">Copy ID descending</option><option value="status">Status</option></select></label><label><input type="checkbox" id="show-retired"> Show retired copies</label></div>
+<p id="copy-count" role="status"></p><div class="table-wrap"><table><thead><tr><th scope="col">Copy ID</th><th scope="col">Status</th><th scope="col">Action</th></tr></thead><tbody id="copies"></tbody></table></div><p id="empty-copies"></p>
+<div class="action-row"><button id="copy-previous" type="button">Previous</button><span id="copy-page"></span><button id="copy-next" type="button">Next</button></div></section></main></body></html>
