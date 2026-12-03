@@ -1,13 +1,108 @@
 from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
+import asyncio
+from contextlib import asynccontextmanager
+from sqlalchemy import text
+import logging
+import uuid
 
+from fastapi.responses import JSONResponse
+from fastapi import Request
+from app.db.session import SessionLocal
+from app.workers.email_worker import email_worker
 from app.api import auth, books, rentals, reservations, ai
+
+logging.basicConfig(
+    level=logging.INFO,
+    format=(
+        "%(asctime)s "
+        "%(levelname)s "
+        "%(message)s"
+    )
+)
+
+logger = logging.getLogger(
+    "bookrent"
+)
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    worker_task = asyncio.create_task(
+        email_worker()
+    )
+
+    yield
+
+    worker_task.cancel()
 
 app = FastAPI(
     title="BookRent API",
-    version="0.1.0"
+    version="0.1.0",
+    lifespan=lifespan
 )
 
+@app.middleware("http")
+async def request_logging(
+    request: Request,
+    call_next
+):
+    correlation_id = (
+        request.headers.get(
+            "X-Correlation-ID"
+        )
+        or str(uuid.uuid4())
+    )
+
+    request.state.correlation_id = (
+        correlation_id
+    )
+
+    logger.info(
+        "request_started "
+        f"correlation_id={correlation_id} "
+        f"method={request.method} "
+        f"path={request.url.path}"
+    )
+
+    response = await call_next(
+        request
+    )
+
+    response.headers[
+        "X-Correlation-ID"
+    ] = correlation_id
+
+    logger.info(
+        "request_finished "
+        f"correlation_id={correlation_id} "
+        f"status={response.status_code}"
+    )
+
+    return response
+
+@app.exception_handler(Exception)
+async def global_exception_handler(
+    request: Request,
+    exc: Exception
+):
+    correlation_id = getattr(
+        request.state,
+        "correlation_id",
+        "unknown"
+    )
+
+    logger.exception(
+        "unhandled_error "
+        f"correlation_id={correlation_id}"
+    )
+
+    return JSONResponse(
+        status_code=500,
+        content={
+            "detail": "Internal server error",
+            "correlationId": correlation_id
+        }
+    )
 
 app.include_router(books.router)
 app.include_router(auth.router)
@@ -21,6 +116,29 @@ def health():
     return {
         "status": "ok"
     }
+
+@app.get("/health/live")
+def liveness():
+    return {
+        "status": "ok"
+    }
+
+
+@app.get("/health/ready")
+def readiness():
+    db = SessionLocal()
+
+    try:
+        db.execute(
+            text("SELECT 1")
+        )
+
+        return {
+            "status": "ready"
+        }
+
+    finally:
+        db.close()
 
 app.mount(
     "/",

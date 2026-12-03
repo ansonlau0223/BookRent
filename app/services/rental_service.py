@@ -5,6 +5,8 @@ from sqlalchemy.orm import Session
 import hashlib
 from app.models.book import Book, BookCopy
 from app.models.rental import Rental
+from app.models.email_outbox import EmailOutbox
+from app.models.user import User
 
 
 def create_rental(
@@ -65,6 +67,12 @@ def create_rental(
         .first()
     )
 
+    user = (
+        db.query(User)
+        .filter(User.id == user_id)
+        .first()
+    )
+
     if book is None:
         raise HTTPException(
             status_code=404,
@@ -101,12 +109,27 @@ def create_rental(
             book_copy_id=copy.id,
             start_date=start_date,
             due_date=due_date,
-            status="active"
+            status="active",
+            idempotency_key=idempotency_key,
+            request_hash=request_hash
         )
 
         copy.status = "rented"
 
+        email_job = EmailOutbox(
+            recipient=user.email,
+            subject="BookRent rental confirmation",
+            body=(
+                f"You successfully rented "
+                f"{book.title}. "
+                f"Your due date is {due_date}."
+            ),
+            status="pending",
+            retry_count=0
+        )
+
         db.add(rental)
+        db.add(email_job)
 
         db.commit()
         db.refresh(rental)

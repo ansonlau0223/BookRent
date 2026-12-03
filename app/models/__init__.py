@@ -7,6 +7,7 @@ from app.models.rental import Rental
 from app.models.reservation import Reservation
 from app.models.tag import Tag
 from app.models.review import Review
+from app.models.email_outbox import EmailOutbox
 
 
 def create_tables():

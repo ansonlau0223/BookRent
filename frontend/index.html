@@ -340,7 +340,7 @@
             }
 
             const idempotencyKey =
-                `rent-${bookId}`;
+                crypto.randomUUID();
 
             const response = await fetch(
                 `/books/${bookId}/rentals`,
