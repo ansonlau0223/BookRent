@@ -2,6 +2,7 @@ from datetime import date, timedelta
 
 from fastapi import HTTPException
 from sqlalchemy.orm import Session
+from sqlalchemy.exc import IntegrityError
 import hashlib
 import json
 from app.models.book import Book, BookCopy
@@ -45,34 +46,25 @@ def create_rental(
         .first()
     )
 
-    if existing_rental is not None:
-
-        if (
-            existing_rental.request_hash
-            != request_hash
-        ):
+    def replay(rental):
+        if rental.request_hash != request_hash:
             raise HTTPException(
                 status_code=409,
-                detail=(
-                    "Idempotency-Key was already used "
-                    "for a different request"
-                )
+                detail="Idempotency-Key was already used for a different request"
             )
-
         return {
-            "rentalId": existing_rental.id,
-            "bookId": existing_rental.book_id,
-            "bookCopyId":
-                existing_rental.book_copy_id,
-            "startDate":
-                existing_rental.start_date,
-            "dueDate":
-                existing_rental.due_date,
-            "status":
-                existing_rental.status,
-            "pickupLocation": existing_rental.pickup_location
+            "rentalId": rental.id,
+            "bookId": rental.book_id,
+            "bookCopyId": rental.book_copy_id,
+            "startDate": rental.start_date,
+            "dueDate": rental.due_date,
+            "status": rental.status,
+            "pickupLocation": rental.pickup_location
         }
-    
+
+    if existing_rental is not None:
+        return replay(existing_rental)
+
     user = db.query(User).filter(User.id == user_id).first()
     ready_reservation = (
         db.query(Reservation)
@@ -167,6 +159,22 @@ def create_rental(
             "status": rental.status,
             "pickupLocation": rental.pickup_location
         }
+
+    except IntegrityError as error:
+        # Different books have different locks, but a user's idempotency key is
+        # unique across all books. Resolve a concurrent insert after rollback.
+        db.rollback()
+        constraint = getattr(getattr(error.orig, "diag", None), "constraint_name", None)
+        sqlite_conflict = "UNIQUE constraint failed: rentals.user_id, rentals.idempotency_key" in str(error.orig)
+        if constraint != "uq_rental_user_idempotency" and not sqlite_conflict:
+            raise
+        existing = db.query(Rental).filter(
+            Rental.user_id == user_id,
+            Rental.idempotency_key == idempotency_key
+        ).first()
+        if existing is not None:
+            return replay(existing)
+        raise
 
     except HTTPException:
         db.rollback()

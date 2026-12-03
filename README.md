@@ -90,3 +90,23 @@ Requests receive an `X-Correlation-ID` (or reuse one supplied by the caller). Re
 - If no copy is available, a user can join the waiting reservation queue. When an administrator confirms a physical return, the first waiting reservation becomes ready and owns that exact copy; otherwise the copy becomes available.
 - The ready user rents the reserved copy. Cancelling a ready reservation or an active rental can transfer its copy to the next waiting reservation.
 - Email notifications are saved in the same database transaction as the relevant action. The worker retries failed sends after 30 seconds, then 60 seconds; the third failure is marked failed. An administrator can retry a failed job from the dashboard.
+
+## Concurrency and Stability Validation
+
+Rental and reservation lifecycle operations take a PostgreSQL `FOR UPDATE` lock on the book first, followed by the affected rental, reservation, and physical-copy rows as needed. This serializes competing changes for one title; it prevents two requests from renting the same available copy and makes reservation promotion follow ascending reservation ID. A returned copy can be linked to only the first waiting reservation, and a ready reservation owns its particular copy. The database's unique `(user_id, idempotency_key)` constraint protects requests across different titles as well; retries of an identical request return the same rental, while a changed request with that key conflicts.
+
+The PostgreSQL integration tests use real independent HTTP requests, transactions, and row locks. They create and remove a random isolated schema per test and require a **disposable database named `bookrent_test`**. Never point them at a development or production database. The tests are skipped by ordinary `python -m pytest` unless `BOOKRENT_TEST_DATABASE_URL` is set. With Docker and PowerShell, an example using a disposable container is:
+
+```powershell
+docker run -d --name bookrent-test-pg -e POSTGRES_DB=bookrent_test -e POSTGRES_USER=bookrent_test -e POSTGRES_PASSWORD=local_test_only -p 127.0.0.1:55432:5432 postgres:16
+# Wait until this reports accepting connections:
+docker exec bookrent-test-pg pg_isready -U bookrent_test -d bookrent_test
+$env:BOOKRENT_TEST_DATABASE_URL = 'postgresql+psycopg://bookrent_test:local_test_only@127.0.0.1:55432/bookrent_test'
+python -m pytest test/integration/test_postgres_concurrency.py
+Remove-Item Env:BOOKRENT_TEST_DATABASE_URL
+docker rm -f -v bookrent-test-pg
+```
+
+Choose a free local port if 55432 is occupied. Use the project `.env` for the other application settings as described above; the test URL controls the separate integration database. Concurrent reservation queue positions reflect the serialized order in which requests acquire the book lock, not the order in which clients start sending requests.
+
+To measure a running local app, execute `python scripts/stability_smoke.py --url http://127.0.0.1:8000 --requests 100`. It reports success/error counts and average and p95 response times for sequential `GET /books` calls. This is a local stability/smoke measurement, not a production benchmark; results depend on the machine, data, and logging.
