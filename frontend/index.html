@@ -14,7 +14,7 @@
 <body>
     <button
         data-ai-target="profile"
-        onclick="window.location.href='/profile.html'"
+        onclick="openProfile()"
     >
         Profile
     </button>
@@ -92,6 +92,18 @@
                 "accessToken"
             ) || "";
 
+
+        function openProfile() {
+            if (accessToken === "") {
+                showMessage(
+                    "Please log in to open your profile."
+                );
+                highlightAITarget("login");
+                return;
+            }
+
+            window.location.href = "/profile.html";
+        }
 
         function showMessage(message) {
             document.getElementById(
