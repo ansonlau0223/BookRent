@@ -1,6 +1,6 @@
 from datetime import date
 
-from sqlalchemy import Date, ForeignKey, String
+from sqlalchemy import Date, ForeignKey, String, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.base import Base
@@ -8,6 +8,14 @@ from app.db.base import Base
 
 class Rental(Base):
     __tablename__ = "rentals"
+
+    __table_args__ = (
+        UniqueConstraint(
+            "user_id",
+            "idempotency_key",
+            name="uq_rental_user_idempotency"
+        ),
+    )
 
     id: Mapped[int] = mapped_column(
         primary_key=True
@@ -36,4 +44,14 @@ class Rental(Base):
     status: Mapped[str] = mapped_column(
         String(50),
         default="active"
+    )
+
+    idempotency_key: Mapped[str | None] = mapped_column(
+        String(255),
+        nullable=True
+    )
+
+    request_hash: Mapped[str | None] = mapped_column(
+        String(64),
+        nullable=True
     )

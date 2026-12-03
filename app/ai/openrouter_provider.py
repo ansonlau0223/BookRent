@@ -118,6 +118,11 @@ class OpenRouterProvider(AIProvider):
                 []
             )
 
+            books = catalog_context.get(
+                "books",
+                []
+            )
+
             catalog_text = (
                 "\n\nCURRENT CATALOG FILTER VALUES\n"
                 "Valid genres:\n"
@@ -129,6 +134,17 @@ class OpenRouterProvider(AIProvider):
                 + "\n".join(
                     f"- {tag}"
                     for tag in tags
+                )
+                + "\n\nCURRENT BOOKS:\n"
+                + "\n".join(
+                    (
+                        f"- ID {book['id']}: "
+                        f"{book['title']} by "
+                        f"{book['author']} "
+                        f"({book['genre']}, "
+                        f"{book['publicationYear']})"
+                    )
+                    for book in books
                 )
             )
 
@@ -176,10 +192,32 @@ For WEBSITE_GUIDANCE:
   guide them to the Login button.
 
 For SEARCH and RECOMMENDATION:
+- Searching and browsing books does NOT require login.
+- Do not tell the user to log in for search or recommendations.
 - Return filters that represent the request.
 - Never invent a book.
 - Never claim a book is available yourself.
 - The BookRent database will provide results.
+- Only use genres from the Valid genres list.
+- Only use tags from the Valid tags list.
+- If a concept is already represented by genre or tags,
+  do not repeat it inside search.
+- Use search only for title, author, or description keywords.
+- Never put genre names or tag names inside search.
+- Never put the user's full sentence into search.
+- If no useful text-search keyword remains, set search to null.
+- Only set available=true if the user explicitly asks for
+  available books.
+- Only set available=false if the user explicitly asks for
+  unavailable books.
+- Otherwise set available to null.
+- Only use these sort values:
+  rating_desc
+  year_desc
+  year_asc
+  title_asc
+  availability_desc
+- If the user did not request sorting, set sort to null.
 
 Always give a short helpful message.
 """
@@ -270,9 +308,20 @@ Always give a short helpful message.
                                 },
 
                                 "sort": {
-                                    "type": [
-                                        "string",
-                                        "null"
+                                    "anyOf": [
+                                        {
+                                            "type": "string",
+                                            "enum": [
+                                                "rating_desc",
+                                                "year_desc",
+                                                "year_asc",
+                                                "title_asc",
+                                                "availability_desc"
+                                            ]
+                                        },
+                                        {
+                                            "type": "null"
+                                        }
                                     ]
                                 }
                             },

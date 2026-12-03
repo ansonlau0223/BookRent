@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Header, HTTPException
 from sqlalchemy.orm import Session
 
 from app.api.dependencies import get_current_user
@@ -26,16 +26,27 @@ router = APIRouter(
 def rent_book(
     book_id: int,
     request: RentalCreate,
+    idempotency_key: str | None = Header(
+    default=None,
+    alias="Idempotency-Key"
+    ),
     current_user: User = Depends(
         get_current_user
     ),
     db: Session = Depends(get_db)
 ):
+    if idempotency_key is None:
+        raise HTTPException(
+            status_code=400,
+            detail="Idempotency-Key header is required"
+        )
+    
     return create_rental(
         db,
         current_user.id,
         book_id,
-        request.rentalPeriodDays
+        request.rentalPeriodDays,
+        idempotency_key
     )
 
 @router.get(

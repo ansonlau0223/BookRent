@@ -332,7 +332,6 @@
         async function rentBook(bookId) {
 
             if (accessToken === "") {
-
                 showMessage(
                     "Please login first."
                 );
@@ -340,6 +339,8 @@
                 return;
             }
 
+            const idempotencyKey =
+                `rent-${bookId}`;
 
             const response = await fetch(
                 `/books/${bookId}/rentals`,
@@ -351,7 +352,10 @@
                             "application/json",
 
                         "Authorization":
-                            `Bearer ${accessToken}`
+                            `Bearer ${accessToken}`,
+
+                        "Idempotency-Key":
+                            idempotencyKey
                     },
 
                     body: JSON.stringify({

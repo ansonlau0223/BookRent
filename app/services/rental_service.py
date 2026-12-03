@@ -2,7 +2,7 @@ from datetime import date, timedelta
 
 from fastapi import HTTPException
 from sqlalchemy.orm import Session
-
+import hashlib
 from app.models.book import Book, BookCopy
 from app.models.rental import Rental
 
@@ -11,8 +11,54 @@ def create_rental(
     db: Session,
     user_id: int,
     book_id: int,
-    rental_period_days: int
+    rental_period_days: int,
+    idempotency_key: str
 ):
+    request_text = (
+        f"{book_id}:{rental_period_days}"
+    )
+
+    request_hash = hashlib.sha256(
+        request_text.encode()
+    ).hexdigest()
+
+    existing_rental = (
+        db.query(Rental)
+        .filter(
+            Rental.user_id == user_id,
+            Rental.idempotency_key
+            == idempotency_key
+        )
+        .first()
+    )
+
+    if existing_rental is not None:
+
+        if (
+            existing_rental.request_hash
+            != request_hash
+        ):
+            raise HTTPException(
+                status_code=409,
+                detail=(
+                    "Idempotency-Key was already used "
+                    "for a different request"
+                )
+            )
+
+        return {
+            "rentalId": existing_rental.id,
+            "bookId": existing_rental.book_id,
+            "bookCopyId":
+                existing_rental.book_copy_id,
+            "startDate":
+                existing_rental.start_date,
+            "dueDate":
+                existing_rental.due_date,
+            "status":
+                existing_rental.status
+        }
+    
     book = (
         db.query(Book)
         .filter(Book.id == book_id)

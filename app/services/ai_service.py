@@ -53,6 +53,11 @@ def get_ai_catalog_context(
         .all()
     )
 
+    books = (
+        db.query(Book)
+        .all()
+    )
+
     return {
         "genres": [
             genre
@@ -61,6 +66,17 @@ def get_ai_catalog_context(
         "tags": [
             tag
             for (tag,) in tags
+        ],
+        "books": [
+            {
+                "id": book.id,
+                "title": book.title,
+                "author": book.author,
+                "genre": book.genre,
+                "publicationYear":
+                    book.publication_year
+            }
+            for book in books
         ]
     }
 
