@@ -59,7 +59,8 @@ def create_rental(
             "startDate": rental.start_date,
             "dueDate": rental.due_date,
             "status": rental.status,
-            "pickupLocation": rental.pickup_location
+            "pickupLocation": rental.pickup_location,
+            "pickupStatus": rental.pickup_status
         }
 
     if existing_rental is not None:
@@ -136,9 +137,9 @@ def create_rental(
             recipient=user.email,
             subject="BookRent rental confirmation",
             body=(
-                f"You successfully rented "
-                f"{book.title}. "
-                f"Your due date is {due_date}."
+                f"Your rental for {book.title} has been created and is awaiting pickup. "
+                + (f"Pickup location: {pickup_location}. " if pickup_location else "")
+                + f"Your due date is {due_date}."
             ),
             status="pending",
             retry_count=0
@@ -157,7 +158,8 @@ def create_rental(
             "startDate": start_date,
             "dueDate": due_date,
             "status": rental.status,
-            "pickupLocation": rental.pickup_location
+            "pickupLocation": rental.pickup_location,
+            "pickupStatus": rental.pickup_status
         }
 
     except IntegrityError as error:
@@ -209,7 +211,8 @@ def get_user_rentals(
             "startDate": rental.start_date,
             "dueDate": rental.due_date,
             "status": rental.status,
-            "pickupLocation": rental.pickup_location
+            "pickupLocation": rental.pickup_location,
+            "pickupStatus": rental.pickup_status
         })
 
     return result
@@ -224,6 +227,8 @@ def return_rental(db: Session, rental_id: int, admin_cancel: bool = False):
         raise HTTPException(status_code=404, detail="Rental not found")
     if rental.status != "active":
         raise HTTPException(status_code=409, detail="Rental is not active")
+    if not admin_cancel and rental.pickup_status != "picked_up":
+        raise HTTPException(status_code=409, detail="Rental must be picked up before it can be returned")
     copy = db.query(BookCopy).filter(
         BookCopy.id == rental.book_copy_id, BookCopy.book_id == book_id
     ).with_for_update().first()
@@ -258,6 +263,24 @@ def return_rental(db: Session, rental_id: int, admin_cancel: bool = False):
             "reservationReady": waiting_reservation.id if waiting_reservation else None,
             "notification": "Email notification queued" if admin_cancel else "Return notifications queued"
         }
+    except Exception:
+        db.rollback()
+        raise
+
+
+def confirm_pickup(db: Session, rental_id: int):
+    try:
+        rental = db.query(Rental).filter(Rental.id == rental_id).with_for_update().first()
+        if rental is None:
+            raise HTTPException(status_code=404, detail="Rental not found")
+        if rental.status != "active":
+            raise HTTPException(status_code=409, detail="Rental is not active")
+        if rental.pickup_status != "awaiting_pickup":
+            raise HTTPException(status_code=409, detail="Rental has already been picked up")
+        rental.pickup_status = "picked_up"
+        db.commit()
+        return {"rentalId": rental.id, "status": rental.status, "pickupStatus": rental.pickup_status,
+                "startDate": rental.start_date, "dueDate": rental.due_date}
     except Exception:
         db.rollback()
         raise

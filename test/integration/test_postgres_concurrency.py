@@ -123,7 +123,7 @@ def test_overlapping_returns_promote_first_waiter_once(system):
     with sessions.begin() as db:
         db.add(BookCopy(id="copy", book_id=1, status="rented"))
         db.flush()
-        db.add(Rental(id=1, user_id=1, book_id=1, book_copy_id="copy", status="active", start_date=date.today(), due_date=date.today()))
+        db.add(Rental(id=1, user_id=1, book_id=1, book_copy_id="copy", status="active", pickup_status="picked_up", start_date=date.today(), due_date=date.today()))
         db.add_all([Reservation(id=1, user_id=2, book_id=1, status="waiting"), Reservation(id=2, user_id=3, book_id=1, status="waiting")])
     requests = [("POST", "/admin/rentals/1/return", 4, None, None)] * 2
     responses = parallel_requests(engine, requests)

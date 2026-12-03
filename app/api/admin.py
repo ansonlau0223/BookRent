@@ -11,7 +11,7 @@ from app.db.session import get_db
 from app.models.email_outbox import EmailOutbox
 from app.api.dependencies import require_admin
 from app.services.email_service import send_email_job
-from app.services.rental_service import return_rental
+from app.services.rental_service import confirm_pickup, return_rental
 from app.services.reservation_service import cancel_reservation
 from app.schemas.admin_book import AdminBookCreate, AdminBookUpdate
 from app.services import admin_catalog_service
@@ -224,6 +224,7 @@ def get_active_rentals(
             "startDate": rental.start_date,
             "dueDate": rental.due_date,
             "pickupLocation": rental.pickup_location,
+            "pickupStatus": rental.pickup_status,
             "status": rental.status
         }
         for rental in rentals
@@ -258,6 +259,7 @@ def get_overdue_rentals(
             "startDate": rental.start_date,
             "dueDate": rental.due_date,
             "pickupLocation": rental.pickup_location,
+            "pickupStatus": rental.pickup_status,
             "status": rental.status
         }
         for rental in rentals
@@ -449,3 +451,8 @@ def list_admin_tag_details(current_admin: User = Depends(require_admin), db: Ses
 @router.delete("/tags/{tag_id}")
 def delete_admin_tag(tag_id: int, current_admin: User = Depends(require_admin), db: Session = Depends(get_db)):
     return admin_catalog_service.delete_tag(db, tag_id)
+
+
+@router.post("/rentals/{rental_id}/pickup")
+def admin_confirm_pickup(rental_id: int, current_admin: User = Depends(require_admin), db: Session = Depends(get_db)):
+    return confirm_pickup(db, rental_id)

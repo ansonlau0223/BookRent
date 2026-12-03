@@ -49,7 +49,7 @@
 
         const controls = {
             catalog: ["filter-catalog", "catalog-availability", "catalog-genre", "catalog-tag"],
-            rentals: ["filter-rentals", "rentals-from", "rentals-to"],
+            rentals: ["filter-rentals", "rentals-from", "rentals-to", "rentals-pickup"],
             overdue: ["filter-overdue", "overdue-from", "overdue-to"],
             reservations: ["filter-reservations", "reservations-status"],
             users: ["filter-users", "users-role"],
@@ -65,6 +65,7 @@
                 let match = d.search.includes(query);
                 if (id === "catalog") match = match && (!value("catalog-availability") || d.availability.split(" ").includes(value("catalog-availability"))) && (!value("catalog-genre") || d.genre === value("catalog-genre")) && (!value("catalog-tag") || JSON.parse(d.tags).includes(value("catalog-tag")));
                 if (id === "rentals" || id === "overdue") match = match && (!value(`${id}-from`) || d.due >= value(`${id}-from`)) && (!value(`${id}-to`) || d.due <= value(`${id}-to`));
+                if (id === "rentals") match = match && (!value("rentals-pickup") || d.pickup === value("rentals-pickup"));
                 if (id === "reservations") match = match && (!value("reservations-status") || d.status === value("reservations-status"));
                 if (id === "users") match = match && (!value("users-role") || d.role === value("users-role"));
                 if (id === "failed-emails") match = d.recipient.includes(query) && d.subject.includes(value("emails-subject")) && (!value("emails-retry") || d.retry === value("emails-retry"));
@@ -134,13 +135,14 @@
         }
 
         async function loadRentals(path, containerId) {
-            const rentals = await request(path), body = makeTable(document.getElementById(containerId), ["ID", "User", "Book", "Copy", "Due", "Pickup", "Actions"]);
+            const rentals = await request(path), body = makeTable(document.getElementById(containerId), ["ID", "User", "Book", "Copy", "Rental status", "Pickup status", "Start", "Due", "Pickup location", "Actions"]);
             for (const rental of rentals) {
                 const user = `${rental.userId} ${userEmails.get(rental.userId) || ""}`, book = `${rental.bookId} ${bookNames.get(rental.bookId) || ""}`;
-                const row = addRow(body, [rental.id, user, book, rental.bookCopyId, rental.dueDate, rental.pickupLocation || "-", ""], {
-                    id: rental.id, user, book, start: rental.startDate || "", copy: rental.bookCopyId, search: `${rental.id} ${user} ${book} ${rental.bookCopyId} ${rental.status} ${rental.dueDate} ${rental.pickupLocation || ""}`.toLowerCase(), due: (rental.dueDate || "").slice(0, 10)
+                const row = addRow(body, [rental.id, user, book, rental.bookCopyId, rental.status.replaceAll("_", " "), rental.pickupStatus === "picked_up" ? "Picked up" : "Awaiting pickup", rental.startDate, rental.dueDate, rental.pickupLocation || "-", ""], {
+                    id: rental.id, user, book, pickup: rental.pickupStatus, start: rental.startDate || "", copy: rental.bookCopyId, search: `${rental.id} ${user} ${book} ${rental.bookCopyId} ${rental.pickupStatus} ${rental.pickupStatus.replaceAll("_", " ")} ${rental.status} ${rental.dueDate} ${rental.pickupLocation || ""}`.toLowerCase(), due: (rental.dueDate || "").slice(0, 10)
                 });
-                addButton(row.lastElementChild, "Confirm Return", () => performAction(`/admin/rentals/${rental.id}/return`, "Rental returned.", refreshRentals));
+                if (rental.pickupStatus === "awaiting_pickup") addButton(row.lastElementChild, "Confirm Pickup", () => performAction(`/admin/rentals/${rental.id}/pickup`, "Pickup confirmed.", refreshRentals));
+                if (rental.pickupStatus === "picked_up") addButton(row.lastElementChild, "Confirm Return", () => performAction(`/admin/rentals/${rental.id}/return`, "Rental returned.", refreshRentals));
                 addButton(row.lastElementChild, "Admin Cancel", () => performAction(`/admin/rentals/${rental.id}/cancel`, "Rental cancelled.", refreshRentals));
             }
             filterList(containerId);

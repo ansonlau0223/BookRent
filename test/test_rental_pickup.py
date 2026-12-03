@@ -96,3 +96,62 @@ def test_contract_pickup_location_is_optional_and_additive():
     assert "pickupLocation" in create["properties"] and "pickupLocation" not in create.get("required", [])
     assert "pickupLocation" in response["properties"] and "pickupLocation" not in response.get("required", [])
     assert set(response["required"]) == {"rentalId", "bookId", "bookCopyId", "startDate", "dueDate", "status"}
+
+
+def test_physical_pickup_flow_and_permissions(client_db):
+    from app.models.email_outbox import EmailOutbox
+    client, db = client_db
+    created = rent(client, 'physical', {'rentalPeriodDays': 30, 'pickupLocation': 'Front Desk'})
+    assert created.status_code == 201
+    data = created.json(); rental_id = data['rentalId']
+    assert data['pickupStatus'] == 'awaiting_pickup'
+    assert db.get(Rental, rental_id).pickup_status == 'awaiting_pickup'
+    assert client.get('/me/rentals').json()[0]['pickupStatus'] == 'awaiting_pickup'
+    assert client.get('/admin/rentals/active').json()[0]['pickupStatus'] == 'awaiting_pickup'
+    assert 'awaiting pickup' in db.query(EmailOutbox).one().body
+    assert 'Front Desk' in db.query(EmailOutbox).one().body
+    assert client.post(f'/admin/rentals/{rental_id}/return').status_code == 409
+    user = db.get(User, 1); user.role = 'user'; db.commit()
+    assert client.post(f'/admin/rentals/{rental_id}/pickup').status_code == 403
+    user.role = 'admin'; db.commit()
+    result = client.post(f'/admin/rentals/{rental_id}/pickup')
+    assert result.status_code == 200 and result.json()['pickupStatus'] == 'picked_up'
+    assert result.json()['startDate'] == data['startDate'] and result.json()['dueDate'] == data['dueDate']
+    assert client.post(f'/admin/rentals/{rental_id}/pickup').status_code == 409
+    assert client.post(f'/admin/rentals/{rental_id}/return').status_code == 200
+    assert client.post(f'/admin/rentals/{rental_id}/pickup').status_code == 409
+    assert client.post('/admin/rentals/999999/pickup').status_code == 404
+
+
+def test_cancel_awaiting_pickup_promotes_waiter(client_db):
+    from app.models.reservation import Reservation
+    client, db = client_db
+    data = rent(client, 'cancel-pickup', {'rentalPeriodDays': 30}).json()
+    waiter = User(id=2, email='waiter@example.com', password_hash='hash', role='user')
+    db.add(waiter); db.add(Reservation(user_id=2, book_id=1, status='waiting')); db.commit()
+    assert client.post(f"/admin/rentals/{data['rentalId']}/cancel").status_code == 200
+    reservation = db.query(Reservation).one()
+    assert reservation.status == 'ready' and reservation.book_copy_id == data['bookCopyId']
+    assert db.get(BookCopy, data['bookCopyId']).status == 'reserved'
+    assert client.post(f"/admin/rentals/{data['rentalId']}/pickup").status_code == 409
+
+
+def test_pickup_status_migration_backfills_existing_rows():
+    import importlib.util
+    from pathlib import Path
+    from alembic.migration import MigrationContext
+    from alembic.operations import Operations
+    from sqlalchemy import text
+    path = Path(__file__).resolve().parents[1] / 'migrations/versions/f23d49ac7710_add_rental_pickup_status.py'
+    spec = importlib.util.spec_from_file_location('pickup_migration', path)
+    migration = importlib.util.module_from_spec(spec); spec.loader.exec_module(migration)
+    engine = create_engine('sqlite://')
+    with engine.begin() as connection:
+        connection.execute(text('CREATE TABLE rentals (id INTEGER PRIMARY KEY, status VARCHAR(50))'))
+        connection.execute(text("INSERT INTO rentals VALUES (1, 'active'), (2, 'returned'), (3, 'cancelled_by_admin')"))
+        with Operations.context(MigrationContext.configure(connection)):
+            migration.upgrade()
+        assert connection.execute(text('SELECT pickup_status FROM rentals ORDER BY id')).scalars().all() == ['picked_up'] * 3
+        connection.execute(text("INSERT INTO rentals (id, status) VALUES (4, 'active')"))
+        assert connection.execute(text('SELECT pickup_status FROM rentals WHERE id=4')).scalar_one() == 'awaiting_pickup'
+    engine.dispose()

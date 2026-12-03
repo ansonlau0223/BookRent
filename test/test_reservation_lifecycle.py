@@ -12,7 +12,7 @@ from app.models.email_outbox import EmailOutbox
 from app.models.rental import Rental
 from app.models.reservation import Reservation
 from app.models.user import User
-from app.services.rental_service import create_rental, return_rental
+from app.services.rental_service import confirm_pickup, create_rental, return_rental
 from app.services.reservation_service import cancel_reservation, create_reservation
 
 
@@ -55,6 +55,7 @@ def test_return_promotes_first_waiting_reservation_and_links_exact_copy(db):
     loan = rental(db, 1, "copy-a")
     first = reservation(db, 2)
     second = reservation(db, 3)
+    confirm_pickup(db, loan.id)
     result = return_rental(db, loan.id)
     assert (first.status, first.book_copy_id, second.status) == ("ready", "copy-a", "waiting")
     assert db.get(BookCopy, "copy-a").status == "reserved"
@@ -152,6 +153,7 @@ def test_return_rolls_back_promotion_when_notification_fails(db, monkeypatch):
             raise RuntimeError("outbox unavailable")
         return original_add(item, *args, **kwargs)
 
+    confirm_pickup(db, loan.id)
     monkeypatch.setattr(db, "add", fail_confirmation)
     with pytest.raises(RuntimeError, match="outbox unavailable"):
         return_rental(db, loan.id)

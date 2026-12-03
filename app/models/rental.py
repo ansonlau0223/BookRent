@@ -56,6 +56,10 @@ class Rental(Base):
         nullable=True
     )
 
+    pickup_status: Mapped[str] = mapped_column(
+        String(30), nullable=False, default="awaiting_pickup", server_default="awaiting_pickup"
+    )
+
     pickup_location: Mapped[str | None] = mapped_column(
         String(200),
         nullable=True

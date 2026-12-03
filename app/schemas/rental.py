@@ -28,3 +28,4 @@ class RentalResponse(BaseModel):
     dueDate: date
     status: str
     pickupLocation: str | None = None
+    pickupStatus: str = "awaiting_pickup"

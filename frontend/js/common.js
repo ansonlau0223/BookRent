@@ -81,7 +81,7 @@
             const response = await authFetch(`/books/${bookId}/${action === "rent" ? "rentals" : "reservations"}`, options);
             const data = await response.json();
             if (!response.ok) throw new Error(typeof data.detail === "string" ? data.detail : "Request failed.");
-            show("message", action === "rent" ? `Rental successful. Copy: ${data.bookCopyId}` : `Reservation created. ID: ${data.reservationId}`);
+            show("message", action === "rent" ? (data.pickupLocation ? `Rental created. Pick up your book at ${data.pickupLocation}.` : "Rental created. Your book is awaiting pickup.") : `Reservation created. ID: ${data.reservationId}`);
             if (onSuccess) await onSuccess();
         } catch (error) { show("message", error.message || "Request failed."); }
     }

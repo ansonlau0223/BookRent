@@ -53,7 +53,12 @@
             const heading = document.createElement("h3"); heading.textContent = titles.get(rental.bookId) || `Book ${rental.bookId}`;
             const grid = document.createElement("div"); grid.className = "record-grid";
             addField(grid, "Book ID", rental.bookId); addField(grid, "Copy", rental.bookCopyId); addField(grid, "Start date", rental.startDate);
-            addField(grid, "Due date", rental.dueDate); addField(grid, "Pickup", rental.pickupLocation || "-");
+            addField(grid, "Due date", rental.dueDate);
+            const pickupField = document.createElement("div"), pickupLabel = document.createElement("span");
+            pickupLabel.className = "record-label"; pickupLabel.textContent = "Pickup status";
+            const pickupBadge = BookRent.badge(rental.pickupStatus); pickupBadge.textContent = rental.pickupStatus === "picked_up" ? "Picked up" : "Awaiting pickup";
+            pickupField.append(pickupLabel, pickupBadge); grid.appendChild(pickupField);
+            addField(grid, "Pickup location", rental.pickupLocation || "-");
             card.append(heading, BookRent.badge(rental.status), grid); rentalList.appendChild(card);
         }
         if (!visibleReservations.length) reservationList.textContent = "No matching reservations.";
@@ -91,7 +96,7 @@
         const profile = await profileResponse.json(); rentals = await rentalResponse.json(); reservations = await reservationResponse.json();
         titles = new Map(books.map(book => [book.id, book.title]));
         const summary = document.createElement("div"); summary.className = "record-grid";
-        addField(summary, "Email", profile.email); addField(summary, "Active rentals", profile.activeRentals);
+        addField(summary, "User ID", profile.id); addField(summary, "Email", profile.email); addField(summary, "Active rentals", profile.activeRentals);
         addField(summary, "Active reservations", profile.activeReservations);
         if (profile.reviewCount != null) addField(summary, "Reviews", profile.reviewCount);
         byId("profile-summary").replaceChildren(summary); render();
