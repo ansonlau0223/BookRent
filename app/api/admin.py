@@ -417,3 +417,95 @@ def admin_return_rental(
         db=db,
         rental_id=rental_id
     )
+
+@router.get("/reservations")
+def get_all_reservations(
+    current_admin: User = Depends(
+        require_admin
+    ),
+    db: Session = Depends(get_db)
+):
+    reservations = (
+        db.query(Reservation)
+        .order_by(
+            Reservation.id.desc()
+        )
+        .all()
+    )
+
+    return [
+        {
+            "id":
+                reservation.id,
+
+            "userId":
+                reservation.user_id,
+
+            "bookId":
+                reservation.book_id,
+
+            "status":
+                reservation.status
+        }
+        for reservation in reservations
+    ]
+
+@router.get("/users")
+def get_all_users(
+    current_admin: User = Depends(
+        require_admin
+    ),
+    db: Session = Depends(get_db)
+):
+    users = (
+        db.query(User)
+        .order_by(
+            User.id.asc()
+        )
+        .all()
+    )
+
+    result = []
+
+    for user in users:
+        active_rentals = (
+            db.query(Rental)
+            .filter(
+                Rental.user_id == user.id,
+                Rental.status == "active"
+            )
+            .count()
+        )
+
+        active_reservations = (
+            db.query(Reservation)
+            .filter(
+                Reservation.user_id == user.id,
+                Reservation.status.in_(
+                    [
+                        "waiting",
+                        "ready"
+                    ]
+                )
+            )
+            .count()
+        )
+
+        result.append({
+            "id":
+                user.id,
+
+            "email":
+                user.email,
+
+            "role":
+                user.role,
+
+            "activeRentals":
+                active_rentals,
+
+            "activeReservations":
+                active_reservations
+        })
+
+    return result
