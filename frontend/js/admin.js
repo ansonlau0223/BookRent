@@ -140,8 +140,9 @@
             container.replaceChildren();
             if (!jobs.length) addLine(container, "No failed emails.");
             for (const job of jobs) {
-                const line = addLine(container, `ID ${job.id} | ${job.recipient} | ${job.subject} | ${job.status} | Retry count: ${job.retryCount}`);
+                const line = addLine(container, `ID ${job.id} | ${job.recipient} | ${job.subject} | ${job.status} | Retry count: ${job.retryCount} | Created: ${job.createdAt || "-"} | Next attempt: ${job.nextAttemptAt || "-"}`);
                 addButton(line, "Retry", () => performAction(`/admin/failed-emails/${job.id}/retry`, "Email retry completed.", async () => Promise.all([loadDashboard(), loadFailedEmails()])));
+                addButton(line, "Mark as Manually Sent", () => performAction(`/admin/failed-emails/${job.id}/mark-manually-sent`, "Email marked as manually sent.", async () => Promise.all([loadDashboard(), loadFailedEmails()])));
             }
             filterList("failed-emails");
         }

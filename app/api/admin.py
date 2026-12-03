@@ -118,7 +118,9 @@ def get_failed_emails(
             "recipient": job.recipient,
             "subject": job.subject,
             "status": job.status,
-            "retryCount": job.retry_count
+            "retryCount": job.retry_count,
+            "createdAt": job.created_at,
+            "nextAttemptAt": job.next_attempt_at
         }
         for job in failed_jobs
     ]
@@ -138,6 +140,7 @@ def retry_failed_email(
         .filter(
             EmailOutbox.id == job_id
         )
+        .with_for_update()
         .first()
     )
 
@@ -177,6 +180,22 @@ def retry_failed_email(
         "status": email_job.status,
         "retryCount": email_job.retry_count
     }
+
+@router.post("/failed-emails/{job_id}/mark-manually-sent")
+def mark_email_manually_sent(
+    job_id: int,
+    current_admin: User = Depends(require_admin),
+    db: Session = Depends(get_db)
+):
+    job = db.query(EmailOutbox).filter(EmailOutbox.id == job_id).with_for_update().first()
+    if job is None:
+        raise HTTPException(status_code=404, detail="Email job not found")
+    if job.status != "failed":
+        raise HTTPException(status_code=409, detail="Email job is not failed")
+    job.status = "sent_manually"
+    job.next_attempt_at = None
+    db.commit()
+    return {"id": job.id, "status": job.status, "retryCount": job.retry_count}
 
 @router.get("/rentals/active")
 def get_active_rentals(

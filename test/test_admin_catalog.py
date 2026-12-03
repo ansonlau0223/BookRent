@@ -169,3 +169,29 @@ def test_admin_tags_and_case_insensitive_reuse(client_db):
     assert sorted(client.get("/admin/tags").json(), key=str.lower) == ["new tag", "Python"]
     app.dependency_overrides[get_current_user] = lambda: user
     assert client.get("/admin/tags").status_code == 403
+
+
+def test_manual_resolution_and_queue_counts(client_db, monkeypatch):
+    from app.models.email_outbox import EmailOutbox
+    from unittest.mock import Mock
+    from app.services import email_service
+    client, db, user = client_db
+    job = EmailOutbox(recipient="reader@example.com", subject="Notice", body="Private", status="failed", retry_count=3)
+    db.add(job); db.commit()
+    monkeypatch.setattr(email_service.httpx, "post", Mock(side_effect=AssertionError("Must not send email")))
+    assert client.get("/admin/failed-emails").json()[0]["id"] == job.id
+    assert client.get("/admin/dashboard").json()["failedEmails"] == 1
+    result = client.post(f"/admin/failed-emails/{job.id}/mark-manually-sent")
+    assert result.status_code == 200
+    assert result.json() == {"id": job.id, "status": "sent_manually", "retryCount": 3}
+    assert db.get(EmailOutbox, job.id).next_attempt_at is None
+    assert client.get("/admin/failed-emails").json() == []
+    assert client.get("/admin/dashboard").json()["failedEmails"] == 0
+    assert client.post(f"/admin/failed-emails/{job.id}/mark-manually-sent").status_code == 409
+    pending = EmailOutbox(recipient="reader@example.com", subject="Pending", body="Private", status="pending", retry_count=0)
+    sent = EmailOutbox(recipient="reader@example.com", subject="Sent", body="Private", status="sent", retry_count=0)
+    db.add_all([pending, sent]); db.commit()
+    for record in (pending, sent):
+        assert client.post(f"/admin/failed-emails/{record.id}/mark-manually-sent").status_code == 409
+    app.dependency_overrides[get_current_user] = lambda: user
+    assert client.post(f"/admin/failed-emails/{job.id}/mark-manually-sent").status_code == 403
