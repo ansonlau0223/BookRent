@@ -7,7 +7,8 @@ from app.models.user import User
 from app.schemas.reservation import ReservationResponse
 from app.services.reservation_service import (
     create_reservation,
-    cancel_reservation
+    cancel_reservation,
+    get_user_reservations
 )
 
 
@@ -54,4 +55,16 @@ def delete_reservation(
 
     return Response(
         status_code=204
+    )
+
+@router.get("/me/reservations")
+def my_reservations(
+    current_user: User = Depends(
+        get_current_user
+    ),
+    db: Session = Depends(get_db)
+):
+    return get_user_reservations(
+        db=db,
+        user_id=current_user.id
     )

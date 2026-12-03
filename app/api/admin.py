@@ -11,6 +11,7 @@ from app.models.email_outbox import EmailOutbox
 from app.api.dependencies import require_admin
 from app.models.user import User
 from app.services.email_service import send_email_job
+from app.services.rental_service import return_rental
 
 
 router = APIRouter(
@@ -401,3 +402,18 @@ def admin_cancel_reservation(
         "notification":
             "Email notification queued"
     }
+
+@router.post(
+    "/rentals/{rental_id}/return"
+)
+def admin_return_rental(
+    rental_id: int,
+    current_admin: User = Depends(
+        require_admin
+    ),
+    db: Session = Depends(get_db)
+):
+    return return_rental(
+        db=db,
+        rental_id=rental_id
+    )

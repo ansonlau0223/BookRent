@@ -1,6 +1,8 @@
 from fastapi import HTTPException
 from sqlalchemy.orm import Session
 
+from app.models.email_outbox import EmailOutbox
+from app.models.user import User
 from app.models.book import Book, BookCopy
 from app.models.reservation import Reservation
 
@@ -60,14 +62,58 @@ def create_reservation(
         status="waiting"
     )
 
+    user = (
+        db.query(User)
+        .filter(
+            User.id == user_id
+        )
+        .first()
+    )
+
+    email_job = EmailOutbox(
+        recipient=user.email,
+        subject="BookRent reservation confirmation",
+        body=(
+            f"Your reservation for {book.title} "
+            "has been created successfully. "
+            "BookRent will notify you when "
+            "a copy becomes available."
+        ),
+        status="pending",
+        retry_count=0
+    )
+
     db.add(reservation)
+    db.add(email_job)
     db.commit()
     db.refresh(reservation)
 
+    earlier_waiting = (
+        db.query(Reservation)
+        .filter(
+            Reservation.book_id == book_id,
+            Reservation.status == "waiting",
+            Reservation.id < reservation.id
+        )
+        .count()
+    )
+
+    queue_position = (
+        earlier_waiting + 1
+    )
+
     return {
-        "reservationId": reservation.id,
-        "bookId": reservation.book_id,
-        "status": reservation.status
+        "reservationId":
+            reservation.id,
+
+        "bookId":
+            reservation.book_id,
+
+        "status":
+            reservation.status,
+
+        "queuePosition":
+            queue_position
     }
 
 def cancel_reservation(
@@ -98,3 +144,61 @@ def cancel_reservation(
     reservation.status = "cancelled"
 
     db.commit()
+
+def get_user_reservations(
+    db: Session,
+    user_id: int
+):
+    reservations = (
+        db.query(Reservation)
+        .filter(
+            Reservation.user_id
+            == user_id
+        )
+        .order_by(
+            Reservation.id.desc()
+        )
+        .all()
+    )
+
+    result = []
+
+    for reservation in reservations:
+        queue_position = None
+
+        if reservation.status == "waiting":
+            earlier_waiting = (
+                db.query(Reservation)
+                .filter(
+                    Reservation.book_id
+                    == reservation.book_id,
+                    Reservation.status
+                    == "waiting",
+                    Reservation.id
+                    < reservation.id
+                )
+                .count()
+            )
+
+            queue_position = (
+                earlier_waiting + 1
+            )
+
+        elif reservation.status == "ready":
+            queue_position = 1
+
+        result.append({
+            "reservationId":
+                reservation.id,
+
+            "bookId":
+                reservation.book_id,
+
+            "status":
+                reservation.status,
+
+            "queuePosition":
+                queue_position
+        })
+
+    return result
