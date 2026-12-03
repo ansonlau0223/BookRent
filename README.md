@@ -53,6 +53,8 @@ python -m app.db.seed
 uvicorn app.main:app --reload
 ```
 
+After upgrading, run `python -m scripts.check_reservation_schema` for a read-only check that the migration head and reservation/profile queries match the configured database.
+
 The seed command inserts sample books only if the catalog is empty. It creates the configured admin account if absent; if the email already exists, it sets that account's role to admin and does not replace its password. Use the seed command only for a development database you intend to populate. Open `http://127.0.0.1:8000/` and the interactive API docs at `/docs`.
 
 ## Docker Compose
