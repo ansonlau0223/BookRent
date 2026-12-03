@@ -6,6 +6,7 @@ from sqlalchemy import text
 import logging
 import uuid
 
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from fastapi import Request
 from app.db.session import SessionLocal
@@ -100,6 +101,28 @@ async def global_exception_handler(
         status_code=500,
         content={
             "detail": "Internal server error",
+            "correlationId": correlation_id
+        }
+    )
+
+@app.exception_handler(
+    RequestValidationError
+)
+async def validation_exception_handler(
+    request: Request,
+    exc: RequestValidationError
+):
+    correlation_id = getattr(
+        request.state,
+        "correlation_id",
+        "unknown"
+    )
+
+    return JSONResponse(
+        status_code=400,
+        content={
+            "detail": "Invalid request",
+            "errors": exc.errors(),
             "correlationId": correlation_id
         }
     )
