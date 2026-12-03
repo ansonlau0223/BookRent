@@ -6,3 +6,4 @@ class ReservationResponse(BaseModel):
     bookId: int
     status: str
     queuePosition: int | None = None
+    bookCopyId: str | None = None

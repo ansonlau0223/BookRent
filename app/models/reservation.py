@@ -19,6 +19,12 @@ class Reservation(Base):
         ForeignKey("books.id")
     )
 
+    book_copy_id: Mapped[str | None] = mapped_column(
+        String(50),
+        ForeignKey("book_copies.id"),
+        nullable=True
+    )
+
     status: Mapped[str] = mapped_column(
         String(50),
         default="waiting"

@@ -11,6 +11,7 @@ from app.models.email_outbox import EmailOutbox
 from app.api.dependencies import require_admin
 from app.services.email_service import send_email_job
 from app.services.rental_service import return_rental
+from app.services.reservation_service import cancel_reservation
 
 
 router = APIRouter(
@@ -247,79 +248,7 @@ def admin_cancel_rental(
     ),
     db: Session = Depends(get_db)
 ):
-    rental = (
-        db.query(Rental)
-        .filter(
-            Rental.id == rental_id
-        )
-        .first()
-    )
-
-    if rental is None:
-        raise HTTPException(
-            status_code=404,
-            detail="Rental not found"
-        )
-
-    if rental.status != "active":
-        raise HTTPException(
-            status_code=409,
-            detail="Rental is not active"
-        )
-
-    user = (
-        db.query(User)
-        .filter(
-            User.id == rental.user_id
-        )
-        .first()
-    )
-
-    book = (
-        db.query(Book)
-        .filter(
-            Book.id == rental.book_id
-        )
-        .first()
-    )
-
-    copy = (
-        db.query(BookCopy)
-        .filter(
-            BookCopy.id
-            == rental.book_copy_id
-        )
-        .first()
-    )
-
-    rental.status = "cancelled_by_admin"
-
-    if copy is not None:
-        copy.status = "available"
-
-    email_job = EmailOutbox(
-        recipient=user.email,
-        subject="BookRent rental cancelled",
-        body=(
-            f"Your rental for {book.title} "
-            "was cancelled by the BookRent administrator. "
-            f"Rental ID: {rental.id}."
-        ),
-        status="pending",
-        retry_count=0
-    )
-
-    db.add(email_job)
-    db.commit()
-
-    return {
-        "rentalId": rental.id,
-        "status": rental.status,
-        "bookCopyStatus":
-            copy.status if copy else None,
-        "notification":
-            "Email notification queued"
-    }
+    return return_rental(db=db, rental_id=rental_id, admin_cancel=True)
 
 @router.post(
     "/reservations/{reservation_id}/cancel"
@@ -331,71 +260,14 @@ def admin_cancel_reservation(
     ),
     db: Session = Depends(get_db)
 ):
-    reservation = (
-        db.query(Reservation)
-        .filter(
-            Reservation.id
-            == reservation_id
-        )
-        .first()
+    reservation = cancel_reservation(
+        db=db, user_id=current_admin.id,
+        reservation_id=reservation_id, admin=True
     )
-
-    if reservation is None:
-        raise HTTPException(
-            status_code=404,
-            detail="Reservation not found"
-        )
-
-    if reservation.status != "waiting":
-        raise HTTPException(
-            status_code=409,
-            detail="Reservation is not waiting"
-        )
-
-    user = (
-        db.query(User)
-        .filter(
-            User.id
-            == reservation.user_id
-        )
-        .first()
-    )
-
-    book = (
-        db.query(Book)
-        .filter(
-            Book.id
-            == reservation.book_id
-        )
-        .first()
-    )
-
-    reservation.status = (
-        "cancelled_by_admin"
-    )
-
-    email_job = EmailOutbox(
-        recipient=user.email,
-        subject="BookRent reservation cancelled",
-        body=(
-            f"Your reservation for {book.title} "
-            "was cancelled by the BookRent administrator. "
-            f"Reservation ID: {reservation.id}."
-        ),
-        status="pending",
-        retry_count=0
-    )
-
-    db.add(email_job)
-    db.commit()
-
     return {
-        "reservationId":
-            reservation.id,
-        "status":
-            reservation.status,
-        "notification":
-            "Email notification queued"
+        "reservationId": reservation.id,
+        "status": reservation.status,
+        "notification": "Email notification queued"
     }
 
 @router.post(

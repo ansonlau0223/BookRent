@@ -8,6 +8,7 @@ from app.models.rental import Rental
 from app.models.email_outbox import EmailOutbox
 from app.models.user import User
 from app.models.reservation import Reservation
+from app.services.reservation_service import lock_book, promote_waiting_reservation
 
 def create_rental(
     db: Session,
@@ -16,6 +17,8 @@ def create_rental(
     rental_period_days: int,
     idempotency_key: str
 ):
+    book = lock_book(db, book_id)
+
     request_text = (
         f"{book_id}:{rental_period_days}"
     )
@@ -61,110 +64,42 @@ def create_rental(
                 existing_rental.status
         }
     
-    book = (
-        db.query(Book)
-        .filter(Book.id == book_id)
-        .first()
-    )
-
-    user = (
-        db.query(User)
-        .filter(User.id == user_id)
-        .first()
-    )
-
-    if book is None:
-        raise HTTPException(
-            status_code=404,
-            detail="Book not found"
-        )
-
+    user = db.query(User).filter(User.id == user_id).first()
     ready_reservation = (
         db.query(Reservation)
         .filter(
             Reservation.book_id == book_id,
+            Reservation.user_id == user_id,
             Reservation.status == "ready"
         )
-        .order_by(
-            Reservation.id.asc()
-        )
-        .first()
-    )
-
-    copy = (
-        db.query(BookCopy)
-        .filter(
-            BookCopy.book_id == book_id,
-            BookCopy.status == "available"
-        )
+        .order_by(Reservation.id.asc())
         .with_for_update()
         .first()
     )
-    if (
-        copy is None
-        and ready_reservation is not None
-        and ready_reservation.user_id == user_id
-    ):
-        copy = (
-            db.query(BookCopy)
-            .filter(
-                BookCopy.book_id == book_id,
-                BookCopy.status == "reserved"
-            )
-            .with_for_update()
-            .first()
-        )
 
-    if copy is None:
-        if (
-            ready_reservation is not None
-            and ready_reservation.user_id
-            != user_id
-        ):
-            raise HTTPException(
-                status_code=409,
-                detail=(
-                    "This book is currently reserved "
-                    "for another user"
-                )
-            )
-
-        raise HTTPException(
-            status_code=409,
-            detail="No copy is currently available"
-        )
-    
     try:
-        allowed_statuses = [
-            "available"
-        ]
-
-        if (
-            ready_reservation is not None
-            and ready_reservation.user_id
-            == user_id
-        ):
-            allowed_statuses.append(
-                "reserved"
-            )
-
-        copy = (
-            db.query(BookCopy)
-            .filter(
-                BookCopy.book_id == book_id,
-                BookCopy.status.in_(
-                    allowed_statuses
+        if ready_reservation is not None:
+            copy = (
+                db.query(BookCopy)
+                .filter(
+                    BookCopy.id == ready_reservation.book_copy_id,
+                    BookCopy.book_id == book_id
                 )
+                .with_for_update()
+                .first()
             )
-            .with_for_update()
-            .first()
-        )
-
-        if copy is None:
-            raise HTTPException(
-                status_code=409,
-                detail="No copy is currently available"
+            if copy is None or copy.status != "reserved":
+                raise HTTPException(status_code=409, detail="Reserved copy is unavailable")
+        else:
+            copy = (
+                db.query(BookCopy)
+                .filter(BookCopy.book_id == book_id, BookCopy.status == "available")
+                .order_by(BookCopy.id.asc())
+                .with_for_update()
+                .first()
             )
+            if copy is None:
+                raise HTTPException(status_code=409, detail="No copy is currently available")
 
         start_date = date.today()
 
@@ -259,160 +194,50 @@ def get_user_rentals(
 
     return result
 
-def return_rental(
-    db: Session,
-    rental_id: int
-):
-    rental = (
-        db.query(Rental)
-        .filter(
-            Rental.id == rental_id
-        )
-        .with_for_update()
-        .first()
-    )
-
+def return_rental(db: Session, rental_id: int, admin_cancel: bool = False):
+    book_id = db.query(Rental.book_id).filter(Rental.id == rental_id).scalar()
+    if book_id is None:
+        raise HTTPException(status_code=404, detail="Rental not found")
+    book = lock_book(db, book_id)
+    rental = db.query(Rental).filter(Rental.id == rental_id).with_for_update().first()
     if rental is None:
-        raise HTTPException(
-            status_code=404,
-            detail="Rental not found"
-        )
-
+        raise HTTPException(status_code=404, detail="Rental not found")
     if rental.status != "active":
-        raise HTTPException(
-            status_code=409,
-            detail="Rental is not active"
-        )
-
-    copy = (
-        db.query(BookCopy)
-        .filter(
-            BookCopy.id
-            == rental.book_copy_id
-        )
-        .with_for_update()
-        .first()
-    )
-
+        raise HTTPException(status_code=409, detail="Rental is not active")
+    copy = db.query(BookCopy).filter(
+        BookCopy.id == rental.book_copy_id, BookCopy.book_id == book_id
+    ).with_for_update().first()
     if copy is None:
-        raise HTTPException(
-            status_code=404,
-            detail="Book copy not found"
-        )
-
-    user = (
-        db.query(User)
-        .filter(
-            User.id == rental.user_id
-        )
-        .first()
-    )
-
-    book = (
-        db.query(Book)
-        .filter(
-            Book.id == rental.book_id
-        )
-        .first()
-    )
+        raise HTTPException(status_code=404, detail="Book copy not found")
+    if copy.status != "rented":
+        raise HTTPException(status_code=409, detail="Rental copy is not rented")
+    user = db.query(User).filter(User.id == rental.user_id).first()
 
     try:
-        rental.status = "returned"
-
-        waiting_reservation = (
-            db.query(Reservation)
-            .filter(
-                Reservation.book_id
-                == rental.book_id,
-                Reservation.status
-                == "waiting"
-            )
-            .order_by(
-                Reservation.id.asc()
-            )
-            .with_for_update()
-            .first()
-        )
-
-        if waiting_reservation is None:
-            copy.status = "available"
-
+        rental.status = "cancelled_by_admin" if admin_cancel else "returned"
+        waiting_reservation = promote_waiting_reservation(db, book, copy)
+        if admin_cancel:
+            subject = "BookRent rental cancelled"
+            body = (f"Your rental for {book.title} was cancelled by the BookRent "
+                    f"administrator. Rental ID: {rental.id}.")
         else:
-            waiting_user = (
-                db.query(User)
-                .filter(
-                    User.id
-                    == waiting_reservation.user_id
-                )
-                .first()
-            )
-
-            waiting_reservation.status = "ready"
-
-            copy.status = "reserved"
-
-            reservation_email = EmailOutbox(
-                recipient=waiting_user.email,
-                subject="Your reserved book is ready",
-                body=(
-                    f"{book.title} is now available "
-                    "for your reservation. "
-                    "Please log in to BookRent "
-                    "to rent the book."
-                ),
-                status="pending",
-                retry_count=0
-            )
-
-            db.add(
-                reservation_email
-            )
-
-        email_job = EmailOutbox(
-            recipient=user.email,
-            subject="BookRent return confirmation",
-            body=(
-                f"Your return of {book.title} "
-                "has been confirmed by BookRent. "
-                f"Rental ID: {rental.id}."
-            ),
-            status="pending",
-            retry_count=0
-        )
-
-        db.add(email_job)
-
+            subject = "BookRent return confirmation"
+            body = (f"Your return of {book.title} has been confirmed by BookRent. "
+                    f"Rental ID: {rental.id}.")
+        db.add(EmailOutbox(
+            recipient=user.email, subject=subject, body=body,
+            status="pending", retry_count=0
+        ))
         db.commit()
-        db.refresh(rental)
-
         return {
-            "rentalId":
-                rental.id,
-
-            "bookId":
-                rental.book_id,
-
-            "bookCopyId":
-                rental.book_copy_id,
-
-            "status":
-                rental.status,
-
-            "bookCopyStatus":
-                copy.status,
-
-            "reservationReady":
-                (
-                    waiting_reservation.id
-                    if waiting_reservation
-                    is not None
-                    else None
-                ),
-
-            "notification":
-                "Return notifications queued"
+            "rentalId": rental.id,
+            "bookId": rental.book_id,
+            "bookCopyId": rental.book_copy_id,
+            "status": rental.status,
+            "bookCopyStatus": copy.status,
+            "reservationReady": waiting_reservation.id if waiting_reservation else None,
+            "notification": "Email notification queued" if admin_cancel else "Return notifications queued"
         }
-
     except Exception:
         db.rollback()
         raise

@@ -108,7 +108,7 @@
             if (!reservations.length) addLine(container, "No reservations.");
             for (const reservation of reservations) {
                 const line = addLine(container, `Reservation ${reservation.id} | User ${reservation.userId} | Book ${reservation.bookId} | ${reservation.status}`);
-                if (reservation.status === "waiting") {
+                if (reservation.status === "waiting" || reservation.status === "ready") {
                     addButton(line, "Cancel", () => performAction(`/admin/reservations/${reservation.id}/cancel`, "Reservation cancelled.", async () => Promise.all([loadDashboard(), loadReservations(), loadUsers()])));
                 }
             }
