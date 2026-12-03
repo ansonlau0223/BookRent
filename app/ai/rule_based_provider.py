@@ -32,14 +32,21 @@ class RuleBasedProvider(AIProvider):
                 target="admin-catalog"
             )
 
+        if "register" in message_lower or "sign up" in message_lower:
+            return AIResponse(
+                intent="WEBSITE_GUIDANCE",
+                message="Use the Register form to create an account.",
+                page="/register.html",
+                target="register"
+            )
+
         if "login" in message_lower:
             return AIResponse(
                 intent="WEBSITE_GUIDANCE",
                 message=(
-                    "The Login button is in the "
-                    "Register / Login section near "
-                    "the top of the page."
+                    "Use the Login form to sign in."
                 ),
+                page="/login.html",
                 target="login"
             )
 

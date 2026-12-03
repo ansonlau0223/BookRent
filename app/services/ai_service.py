@@ -112,9 +112,9 @@ def handle_ai_message(
                     "message": (
                         "You need to log in before "
                         "renting a book. Use the Login "
-                        "button near the top of the page."
+                        "form on the Login page."
                     ),
-                    "page": None,
+                    "page": "/login.html",
                     "target": "login",
                     "filters": None,
                     "books": []
@@ -198,9 +198,9 @@ def handle_ai_message(
                     "message": (
                         "You need to log in before "
                         "reserving a book. Use the Login "
-                        "button near the top of the page."
+                        "form on the Login page."
                     ),
-                    "page": None,
+                    "page": "/login.html",
                     "target": "login",
                     "filters": None,
                     "books": []

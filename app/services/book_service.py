@@ -216,6 +216,12 @@ def get_book_by_id(db: Session, book_id: int):
         .count()
     )
 
+    average_rating, review_count = (
+        db.query(func.avg(Review.rating), func.count(Review.id))
+        .filter(Review.book_id == book.id)
+        .one()
+    )
+
     return {
         "id": book.id,
         "title": book.title,
@@ -227,5 +233,7 @@ def get_book_by_id(db: Session, book_id: int):
             tag.name
             for tag in book.tags
         ],
-        "availableCopies": available_copies
+        "availableCopies": available_copies,
+        "averageRating": round(float(average_rating), 1) if average_rating is not None else None,
+        "reviewCount": review_count
     }

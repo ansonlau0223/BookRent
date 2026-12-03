@@ -1,0 +1,32 @@
+:root { font-family: system-ui, sans-serif; color: #1b2836; background: #f6f8fa; }
+* { box-sizing: border-box; }
+body { margin: 0; line-height: 1.5; }
+a { color: #155798; }
+header { background: #fff; border-bottom: 1px solid #d7dee5; padding: 1rem; }
+nav { max-width: 1100px; margin: auto; display: flex; flex-wrap: wrap; gap: 1rem; align-items: center; }
+nav .brand { font-weight: 700; font-size: 1.2rem; margin-right: auto; }
+main { max-width: 1100px; margin: auto; padding: 1.5rem; }
+section, .card { background: #fff; border: 1px solid #d7dee5; border-radius: 8px; padding: 1rem; margin: 1rem 0; }
+.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 1rem; }
+.cards .card { margin: 0; }
+button, input, textarea, select { font: inherit; }
+button { cursor: pointer; border: 1px solid #125a91; border-radius: 5px; padding: .45rem .8rem; background: #155f99; color: white; }
+button:disabled { opacity: .6; cursor: default; }
+input, textarea, select { padding: .45rem; border: 1px solid #a8b6c2; border-radius: 4px; max-width: 100%; }
+label { display: block; margin: .6rem 0; }
+[hidden] { display: none !important; }
+.status { min-height: 1.5rem; color: #7b3119; }
+.ai-highlight { outline: 3px solid #f09c28; outline-offset: 4px; }
+.ai-toggle { position: fixed; right: 1rem; bottom: 1rem; z-index: 20; }
+.ai-panel { position: fixed; right: 0; top: 0; height: 100dvh; width: min(390px, 100vw); background: #fff; border-left: 1px solid #c8d2dd; box-shadow: -4px 0 20px #0002; z-index: 21; padding: 1rem; display: flex; flex-direction: column; gap: .75rem; }
+@keyframes slide-in { from { transform: translateX(100%); } to { transform: translateX(0); } }
+.ai-panel:not([hidden]) { animation: slide-in .2s ease-out; }
+.ai-panel h2 { margin: 0; font-size: 1.2rem; }
+.ai-header { display: flex; align-items: center; justify-content: space-between; }
+.ai-history { overflow-y: auto; flex: 1; }
+.ai-message { padding: .6rem; margin: .5rem 0; border-radius: 6px; background: #f0f4f8; overflow-wrap: anywhere; }
+.ai-message.user { background: #e5f1fb; }
+.ai-panel form { display: flex; gap: .5rem; }
+.ai-panel input { min-width: 0; flex: 1; }
+body.ai-open main { margin-right: 390px; }
+@media (max-width: 800px) { body.ai-open main { margin-right: auto; } .ai-panel { width: min(100vw, 420px); } }

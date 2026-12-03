@@ -6,6 +6,7 @@ class AIPageContext(BaseModel):
     loggedIn: bool
     visibleTargets: list[str]
     role: str | None = None
+    currentPage: str | None = None
 
 class AISearchRequest(BaseModel):
     query: str

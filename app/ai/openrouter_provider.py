@@ -154,6 +154,7 @@ class OpenRouterProvider(AIProvider):
                 "\n\nCURRENT PAGE STATE\n"
                 f"Logged in: {page_context.loggedIn}\n"
                 f"Verified role: {page_context.role}\n"
+                f"Current page: {page_context.currentPage}\n"
                 "Visible UI targets:\n"
                 + "\n".join(
                     f"- {target}"
@@ -190,9 +191,16 @@ For WEBSITE_GUIDANCE:
 - BookRent has these pages:
 
   /
-  Home/catalog page.
-  Contains login, registration, AI assistant,
-  catalog books, Rent and Reserve buttons.
+  Home/catalog page with books and Rent/Reserve buttons.
+
+  /login.html
+  Login form; target login.
+
+  /register.html
+  Registration form; target register.
+
+  /book.html
+  Individual book details; the book ID is a query parameter.
 
   /profile.html
   User profile page.
@@ -224,7 +232,7 @@ For WEBSITE_GUIDANCE:
   when staying on the current page.
 
 - If the user needs to log in and is not logged in,
-  guide them to the Login button on the home page.
+  guide them to the Login button on /login.html.
 
 - Never invent a page or UI target.
 
@@ -288,6 +296,9 @@ Always give a short helpful message.
                             "type": "string",
                             "enum": [
                                 "/",
+                                "/login.html",
+                                "/register.html",
+                                "/book.html",
                                 "/profile.html",
                                 "/admin.html"
                             ]

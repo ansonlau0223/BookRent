@@ -110,3 +110,9 @@ docker rm -f -v bookrent-test-pg
 Choose a free local port if 55432 is occupied. Use the project `.env` for the other application settings as described above; the test URL controls the separate integration database. Concurrent reservation queue positions reflect the serialized order in which requests acquire the book lock, not the order in which clients start sending requests.
 
 To measure a running local app, execute `python scripts/stability_smoke.py --url http://127.0.0.1:8000 --requests 100`. It reports success/error counts and average and p95 response times for sequential `GET /books` calls. This is a local stability/smoke measurement, not a production benchmark; results depend on the machine, data, and logging.
+
+## Frontend pages and assistant
+
+The static frontend uses shared CSS and JavaScript under `frontend/css/` and `frontend/js/`. Home provides catalog search and rental actions; separate Login and Register pages handle accounts; book detail pages show reviews and rental options; Profile and Admin have their own protected views. The navigation bar checks `/auth/profile` before showing the Admin link, and the backend remains responsible for authorization.
+
+The right-side assistant is shared by every page. It saves the recent conversation, results, panel state, and any pending highlight in the current tab's `sessionStorage`, so internal navigation keeps the conversation and can highlight a destination control. For reliability, a browser refresh also retains the conversation; closing the tab clears its session storage. The assistant only navigates and highlights—it does not perform rental, reservation, or admin actions on the user's behalf.

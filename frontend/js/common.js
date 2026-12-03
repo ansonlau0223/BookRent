@@ -1,0 +1,86 @@
+(() => {
+    const token = () => localStorage.getItem("accessToken") || "";
+    const setToken = value => localStorage.setItem("accessToken", value);
+    const go = path => { window.location.href = path; };
+    const authFetch = (path, options = {}) => fetch(path, {
+        ...options, headers: { ...options.headers, ...(token() ? { Authorization: `Bearer ${token()}` } : {}) }
+    });
+    const show = (id, message) => { const element = document.getElementById(id); if (element) element.textContent = message; };
+    const highlight = target => {
+        document.querySelectorAll(".ai-highlight").forEach(el => el.classList.remove("ai-highlight"));
+        if (!target) return false;
+        const candidates = Array.from(document.querySelectorAll("[data-ai-target]"))
+            .filter(el => el.dataset.aiTarget === target && !el.closest("[hidden]"));
+        const element = candidates.find(el => el.closest("main")) || candidates[0];
+        if (!element) return false;
+        element.classList.add("ai-highlight");
+        element.scrollIntoView({ behavior: "smooth", block: "center" });
+        return true;
+    };
+    const addLink = (nav, text, href, target) => {
+        const link = document.createElement("a"); link.textContent = text; link.href = href;
+        if (target) link.dataset.aiTarget = target;
+        nav.appendChild(link);
+    };
+    async function profile() {
+        if (!token()) return null;
+        try {
+            const response = await authFetch("/auth/profile");
+            if (response.status === 401) { localStorage.removeItem("accessToken"); return null; }
+            if (!response.ok) return null;
+            return await response.json();
+        } catch { return null; }
+    }
+    const authReady = profile();
+    function logout() {
+        localStorage.removeItem("accessToken");
+        sessionStorage.removeItem("authMessage");
+        sessionStorage.removeItem("aiTarget");
+        go("/");
+    }
+    async function setupNav() {
+        const nav = document.getElementById("site-nav");
+        if (!nav) return;
+        const user = await authReady;
+        nav.replaceChildren();
+        addLink(nav, "BookRent", "/"); nav.firstChild.className = "brand";
+        addLink(nav, "Home", "/");
+        if (user) {
+            addLink(nav, "Profile", "/profile.html", "profile-nav");
+            if (user.role === "admin") addLink(nav, "Admin", "/admin.html", "admin-nav");
+            const button = document.createElement("button"); button.textContent = "Logout"; button.addEventListener("click", logout); nav.appendChild(button);
+        } else {
+            addLink(nav, "Login", "/login.html", "login-nav");
+            addLink(nav, "Register", "/register.html", "register-nav");
+        }
+        document.dispatchEvent(new Event("bookrent:nav-ready"));
+    }
+    function requireLogin(message = "Please log in to continue.") {
+        if (token()) return true;
+        sessionStorage.setItem("authMessage", message);
+        go("/login.html");
+        return false;
+    }
+    function detailLink(book, parent) {
+        const link = document.createElement("a"); link.href = `/book.html?id=${encodeURIComponent(book.id)}`;
+        link.textContent = book.title; parent.appendChild(link);
+    }
+    async function bookAction(bookId, action, pickup, onSuccess) {
+        if (!requireLogin(`Please log in to ${action} a book.`)) return;
+        try {
+            const options = { method: "POST", headers: {} };
+            if (action === "rent") {
+                options.headers["Content-Type"] = "application/json";
+                options.headers["Idempotency-Key"] = crypto.randomUUID();
+                options.body = JSON.stringify({ rentalPeriodDays: 30, pickupLocation: (pickup || "").trim() || null });
+            }
+            const response = await authFetch(`/books/${bookId}/${action === "rent" ? "rentals" : "reservations"}`, options);
+            const data = await response.json();
+            if (!response.ok) throw new Error(typeof data.detail === "string" ? data.detail : "Request failed.");
+            show("message", action === "rent" ? `Rental successful. Copy: ${data.bookCopyId}` : `Reservation created. ID: ${data.reservationId}`);
+            if (onSuccess) await onSuccess();
+        } catch (error) { show("message", error.message || "Request failed."); }
+    }
+    window.BookRent = { token, setToken, go, authFetch, authReady, show, highlight, requireLogin, logout, detailLink, bookAction };
+    document.addEventListener("DOMContentLoaded", setupNav);
+})();
