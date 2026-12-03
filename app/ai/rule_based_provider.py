@@ -16,6 +16,22 @@ class RuleBasedProvider(AIProvider):
 
         message_lower = message.lower()
 
+        if (
+            page_context is not None
+            and page_context.role == "admin"
+            and (
+                "manage books" in message_lower
+                or "add a book" in message_lower
+                or "add another copy" in message_lower
+            )
+        ):
+            return AIResponse(
+                intent="WEBSITE_GUIDANCE",
+                message="Manage books and copies in the admin catalog.",
+                page="/admin.html",
+                target="admin-catalog"
+            )
+
         if "login" in message_lower:
             return AIResponse(
                 intent="WEBSITE_GUIDANCE",

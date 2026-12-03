@@ -12,6 +12,8 @@ from app.api.dependencies import require_admin
 from app.services.email_service import send_email_job
 from app.services.rental_service import return_rental
 from app.services.reservation_service import cancel_reservation
+from app.schemas.admin_book import AdminBookCreate, AdminBookUpdate
+from app.services import admin_catalog_service
 
 
 router = APIRouter(
@@ -377,3 +379,28 @@ def get_all_users(
         })
 
     return result
+
+@router.get("/books")
+def list_admin_books(current_admin: User = Depends(require_admin), db: Session = Depends(get_db)):
+    return admin_catalog_service.list_catalog(db)
+
+
+@router.post("/books", status_code=201)
+def create_admin_book(request: AdminBookCreate, current_admin: User = Depends(require_admin), db: Session = Depends(get_db)):
+    return admin_catalog_service.create_book(db, request)
+
+
+@router.put("/books/{book_id}")
+def update_admin_book(book_id: int, request: AdminBookUpdate, current_admin: User = Depends(require_admin), db: Session = Depends(get_db)):
+    return admin_catalog_service.update_book(db, book_id, request)
+
+
+@router.post("/books/{book_id}/copies", status_code=201)
+def add_admin_book_copy(book_id: int, current_admin: User = Depends(require_admin), db: Session = Depends(get_db)):
+    return admin_catalog_service.add_copy(db, book_id)
+
+
+@router.delete("/book-copies/{copy_id}")
+def retire_admin_book_copy(copy_id: str, current_admin: User = Depends(require_admin), db: Session = Depends(get_db)):
+    """Retire an available copy while preserving its rental and reservation history."""
+    return admin_catalog_service.retire_copy(db, copy_id)

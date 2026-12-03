@@ -212,7 +212,8 @@ For WEBSITE_GUIDANCE:
 
 - Only guide a user to the admin page when Verified role is admin.
 - Known admin targets: admin-dashboard, admin-rentals, admin-overdue,
-  admin-reservations, admin-users, admin-failed-emails.
+  admin-reservations, admin-users, admin-failed-emails, admin-catalog.
+- Use admin-catalog for managing books or adding physical copies.
 
 - Known profile targets:
   profile

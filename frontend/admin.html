@@ -15,6 +15,21 @@
         <section data-ai-target="admin-dashboard">
             <h2>Dashboard</h2><div id="dashboard"></div>
         </section>
+        <section data-ai-target="admin-catalog">
+            <h2>Catalog Management</h2>
+            <form id="book-form">
+                <h3 id="book-form-title">Add Book</h3>
+                <label>Title <input name="title" required maxlength="255"></label><br>
+                <label>Author <input name="author" required maxlength="255"></label><br>
+                <label>Genre <input name="genre" required maxlength="100"></label><br>
+                <label>Publication year <input name="publicationYear" type="number" min="1" required></label><br>
+                <label>Description <textarea name="description" required></textarea></label><br>
+                <label>Tags (comma-separated) <input name="tags"></label><br>
+                <button type="submit">Save Book</button>
+                <button type="button" id="cancel-edit">Cancel Edit</button>
+            </form>
+            <div id="catalog"></div>
+        </section>
         <section data-ai-target="admin-rentals">
             <h2>Active rentals</h2><div id="rentals"></div>
         </section>
@@ -38,7 +53,7 @@
         async function request(path, options = {}) {
             const response = await fetch(path, {
                 ...options,
-                headers: { "Authorization": `Bearer ${accessToken}` }
+                headers: { "Authorization": `Bearer ${accessToken}`, ...options.headers }
             });
             if (response.status === 401 || response.status === 403) {
                 window.location.href = "/";
@@ -83,6 +98,68 @@
                 ["Active rentals", data.activeRentals], ["Overdue rentals", data.overdueRentals],
                 ["Waiting reservations", data.waitingReservations], ["Failed emails", data.failedEmails]
             ]) addLine(container, `${label}: ${value}`);
+        }
+
+        let editingBookId = null;
+        const bookForm = document.getElementById("book-form");
+        const bookFormTitle = document.getElementById("book-form-title");
+
+        function resetBookForm() {
+            editingBookId = null;
+            bookForm.reset();
+            bookFormTitle.textContent = "Add Book";
+        }
+
+        document.getElementById("cancel-edit").addEventListener("click", resetBookForm);
+        bookForm.addEventListener("submit", async event => {
+            event.preventDefault();
+            const data = new FormData(bookForm);
+            const body = {
+                title: data.get("title"), author: data.get("author"),
+                genre: data.get("genre"), publicationYear: Number(data.get("publicationYear")),
+                description: data.get("description"),
+                tags: data.get("tags").split(",").map(tag => tag.trim()).filter(Boolean)
+            };
+            const path = editingBookId === null ? "/admin/books" : `/admin/books/${editingBookId}`;
+            try {
+                await request(path, {
+                    method: editingBookId === null ? "POST" : "PUT",
+                    headers: { "Content-Type": "application/json" }, body: JSON.stringify(body)
+                });
+                resetBookForm();
+                try {
+                    await Promise.all([loadCatalog(), loadDashboard()]);
+                    message.textContent = "Book saved.";
+                } catch (error) {
+                    message.textContent = `Book saved. Refresh failed: ${error.message}`;
+                }
+            } catch (error) { message.textContent = `Error: ${error.message}`; }
+        });
+
+        async function loadCatalog() {
+            const books = await request("/admin/books");
+            const container = document.getElementById("catalog");
+            container.replaceChildren();
+            if (!books.length) addLine(container, "No books.");
+            for (const book of books) {
+                const line = addLine(container, `ID ${book.id} | ${book.title} | ${book.author} | ${book.genre} | ${book.publicationYear} | Tags: ${book.tags.join(", ")} | Copies: ${book.totalCopies} | Available: ${book.availableCopies} | Rented: ${book.rentedCopies} | Reserved: ${book.reservedCopies}`);
+                addButton(line, "Edit Book", () => {
+                    editingBookId = book.id;
+                    for (const name of ["title", "author", "genre", "publicationYear", "description"]) {
+                        bookForm.elements[name].value = book[name];
+                    }
+                    bookForm.elements.tags.value = book.tags.join(", ");
+                    bookFormTitle.textContent = `Edit Book ${book.id}`;
+                    bookForm.scrollIntoView({ behavior: "smooth" });
+                });
+                addButton(line, "Add Copy", () => performAction(`/admin/books/${book.id}/copies`, "Copy added.", async () => Promise.all([loadCatalog(), loadDashboard()])));
+                for (const copy of book.copies) {
+                    const copyLine = addLine(container, `Copy ${copy.bookCopyId} | ${copy.status}`);
+                    if (copy.status === "available") {
+                        addButton(copyLine, "Retire Copy", () => performAction(`/admin/book-copies/${encodeURIComponent(copy.bookCopyId)}`, "Copy retired.", async () => Promise.all([loadCatalog(), loadDashboard()]), "DELETE"));
+                    }
+                }
+            }
         }
 
         async function loadRentals(path, containerId) {
@@ -133,9 +210,9 @@
             }
         }
 
-        async function performAction(path, success, refresh) {
+        async function performAction(path, success, refresh, method = "POST") {
             try {
-                await request(path, { method: "POST" });
+                await request(path, { method });
                 try {
                     await refresh();
                     message.textContent = success;
@@ -165,7 +242,7 @@
                         element.scrollIntoView({ behavior: "smooth", block: "center" });
                     }
                 }
-                await Promise.all([refreshRentals(), loadUsers(), loadFailedEmails()]);
+                await Promise.all([refreshRentals(), loadUsers(), loadFailedEmails(), loadCatalog()]);
             } catch (error) {
                 message.textContent = `Error: ${error.message}`;
             }

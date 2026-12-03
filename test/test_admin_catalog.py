@@ -1,0 +1,157 @@
+from datetime import date
+
+import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy import create_engine, event
+from sqlalchemy.orm import sessionmaker
+from sqlalchemy.pool import StaticPool
+
+from app.api.dependencies import get_current_user
+from app.db.base import Base
+from app.db.session import get_db
+from app.main import app
+from app.models.book import Book, BookCopy
+from app.models.rental import Rental
+from app.models.reservation import Reservation
+from app.models.tag import Tag
+from app.models.user import User
+
+
+@pytest.fixture
+def client_db():
+    engine = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
+    @event.listens_for(engine, "connect")
+    def enable_foreign_keys(connection, record):
+        connection.execute("PRAGMA foreign_keys=ON")
+    Base.metadata.create_all(engine)
+    db = sessionmaker(bind=engine, autoflush=False)()
+    admin = User(id=1, email="admin@example.com", password_hash="hash", role="admin")
+    user = User(id=2, email="user@example.com", password_hash="hash", role="user")
+    db.add_all([admin, user])
+    db.commit()
+    app.dependency_overrides[get_db] = lambda: db
+    app.dependency_overrides[get_current_user] = lambda: admin
+    client = TestClient(app)
+    yield client, db, user
+    app.dependency_overrides.clear()
+    db.close()
+    engine.dispose()
+
+
+BOOK = {"title": "Distributed Systems", "author": "Author", "genre": "Computing",
+        "publicationYear": 2020, "description": "A book.", "tags": ["systems", "systems"]}
+
+
+def test_normal_user_cannot_access_admin_catalog_endpoints(client_db):
+    client, db, user = client_db
+    app.dependency_overrides[get_current_user] = lambda: user
+    for method, path, body in [
+        ("GET", "/admin/books", None), ("POST", "/admin/books", BOOK),
+        ("PUT", "/admin/books/1", {"title": "New"}),
+        ("POST", "/admin/books/1/copies", None), ("DELETE", "/admin/book-copies/a", None)
+    ]:
+        assert client.request(method, path, json=body).status_code == 403
+
+
+def test_create_update_books_reuse_tags_and_validate(client_db):
+    client, db, _ = client_db
+    response = client.post("/admin/books", json=BOOK)
+    assert response.status_code == 201
+    first = response.json()["id"]
+    response = client.post("/admin/books", json={**BOOK, "title": "Second"})
+    assert response.status_code == 201
+    second = response.json()["id"]
+    assert db.query(Tag).filter_by(name="systems").count() == 1
+    assert len(db.get(Book, first).tags) == 1
+    response = client.put(f"/admin/books/{second}", json={"title": "Updated", "tags": ["systems", "new", "new"]})
+    assert response.status_code == 200
+    assert db.get(Book, second).title == "Updated"
+    assert {tag.name for tag in db.get(Book, second).tags} == {"systems", "new"}
+    assert db.query(Tag).count() == 2
+    assert client.put("/admin/books/999", json={"title": "Missing"}).status_code == 404
+    assert client.post("/admin/books", json={**BOOK, "title": "   "}).status_code == 400
+
+
+def test_copy_creation_retirement_and_history(client_db):
+    client, db, _ = client_db
+    book_id = client.post("/admin/books", json=BOOK).json()["id"]
+    first = client.post(f"/admin/books/{book_id}/copies")
+    second = client.post(f"/admin/books/{book_id}/copies")
+    assert first.status_code == second.status_code == 201
+    copy_id, other_id = first.json()["bookCopyId"], second.json()["bookCopyId"]
+    assert copy_id != other_id and first.json()["status"] == "available"
+    db.add(Rental(user_id=2, book_id=book_id, book_copy_id=copy_id,
+                  start_date=date.today(), due_date=date.today(), status="returned"))
+    db.add(Reservation(user_id=2, book_id=book_id, book_copy_id=copy_id, status="fulfilled"))
+    db.commit()
+    result = client.delete(f"/admin/book-copies/{copy_id}")
+    assert result.status_code == 200 and result.json()["status"] == "retired"
+    assert db.get(BookCopy, copy_id).status == "retired"
+    assert db.query(Rental).filter_by(book_copy_id=copy_id).count() == 1
+    assert db.query(Reservation).filter_by(book_copy_id=copy_id).count() == 1
+    catalog = client.get("/admin/books").json()[0]
+    assert (catalog["totalCopies"], catalog["availableCopies"]) == (1, 1)
+    assert client.delete("/admin/book-copies/not-found").status_code == 404
+    assert client.delete(f"/admin/book-copies/{copy_id}").status_code == 409
+
+
+@pytest.mark.parametrize("status", ["rented", "reserved"])
+def test_busy_copy_cannot_be_retired(client_db, status):
+    client, db, _ = client_db
+    book_id = client.post("/admin/books", json=BOOK).json()["id"]
+    copy_id = client.post(f"/admin/books/{book_id}/copies").json()["bookCopyId"]
+    copy = db.get(BookCopy, copy_id)
+    copy.status = status
+    db.commit()
+    assert client.delete(f"/admin/book-copies/{copy_id}").status_code == 409
+    assert db.get(BookCopy, copy_id).status == status
+
+
+def test_retired_copy_is_not_rentable_and_metadata_edit_keeps_copies(client_db):
+    client, db, _ = client_db
+    book_id = client.post("/admin/books", json=BOOK).json()["id"]
+    copy_id = client.post(f"/admin/books/{book_id}/copies").json()["bookCopyId"]
+    assert client.put(f"/admin/books/{book_id}", json={"author": "New author"}).status_code == 200
+    assert db.get(BookCopy, copy_id).status == "available"
+    assert client.delete(f"/admin/book-copies/{copy_id}").status_code == 200
+    from fastapi import HTTPException
+    from app.services.rental_service import create_rental
+    with pytest.raises(HTTPException) as error:
+        create_rental(db, 2, book_id, 30, "rent-retired")
+    assert error.value.status_code == 409
+    assert client.get("/admin/books").json()[0]["availableCopies"] == 0
+
+
+def test_rule_based_admin_catalog_guidance_is_role_restricted():
+    from app.ai.rule_based_provider import RuleBasedProvider
+    from app.schemas.ai_search import AIPageContext
+    provider = RuleBasedProvider()
+    admin = AIPageContext(loggedIn=True, visibleTargets=[], role="admin")
+    user = AIPageContext(loggedIn=True, visibleTargets=[], role="user")
+    for query in ("Where can I manage books?", "Where do I add a book?", "How do I add another copy?"):
+        guidance = provider.handle_message(query, page_context=admin)
+        assert (guidance.page, guidance.target) == ("/admin.html", "admin-catalog")
+        guidance = provider.handle_message(query, page_context=user)
+        assert guidance.page != "/admin.html" and guidance.target != "admin-catalog"
+
+
+def test_unused_available_copy_can_be_retired(client_db):
+    client, db, _ = client_db
+    book_id = client.post("/admin/books", json=BOOK).json()["id"]
+    copy_id = client.post(f"/admin/books/{book_id}/copies").json()["bookCopyId"]
+    result = client.delete(f"/admin/book-copies/{copy_id}")
+    assert result.status_code == 200
+    assert result.json()["status"] == "retired"
+    assert db.get(BookCopy, copy_id).status == "retired"
+
+
+def test_failed_book_creation_rolls_back(client_db, monkeypatch):
+    from app.services import admin_catalog_service
+    from app.schemas.admin_book import AdminBookCreate
+    _, db, _ = client_db
+    def fail_tags(db, names):
+        raise RuntimeError("tag write failed")
+    monkeypatch.setattr(admin_catalog_service, "resolve_tags", fail_tags)
+    with pytest.raises(RuntimeError, match="tag write failed"):
+        admin_catalog_service.create_book(db, AdminBookCreate(**BOOK))
+    assert db.query(Book).count() == 0

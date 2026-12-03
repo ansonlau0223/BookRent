@@ -7,7 +7,8 @@ The BookRent website has a home page, a profile page, and an admin page.
 The admin page at /admin.html is for administrators only and contains
 dashboard, rental, overdue rental, reservation, user, and failed email sections.
 Their targets are admin-dashboard, admin-rentals, admin-overdue,
-admin-reservations, admin-users, and admin-failed-emails.
+admin-reservations, admin-users, admin-failed-emails, and admin-catalog.
+The catalog section manages books and physical copies.
 Only guide users to these sections when their verified role is admin.
 
 At the top of the page:
