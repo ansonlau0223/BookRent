@@ -36,7 +36,7 @@
         function addButton(line, label, action) {
             const button = document.createElement("button");
             button.textContent = label;
-            if (["Admin Cancel", "Cancel", "Retire Copy"].includes(label)) button.className = "button-danger";
+            if (["Admin Cancel", "Cancel", "Retire Copy", "Delete Book"].includes(label)) button.className = "button-danger";
             else if (["Edit Book", "Add Copy", "Retry"].includes(label)) button.className = "button-secondary";
             button.addEventListener("click", async () => {
                 button.disabled = true;
@@ -126,6 +126,9 @@
                 const actions = row.lastElementChild;
                 addButton(actions, "Edit Book", () => BookRent.go(`/admin-book.html?id=${book.id}`));
                 addButton(actions, "Manage Copies", () => BookRent.go(`/admin-copies.html?bookId=${book.id}`));
+                addButton(actions, "Delete Book", () => {
+                    if (BookRent.confirmDeleteBook(book.title)) return performAction(`/admin/books/${book.id}`, "Book deleted.", async () => Promise.all([loadCatalog(), loadDashboard()]), "DELETE");
+                });
             }
             filterList("catalog");
         }

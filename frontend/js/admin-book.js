@@ -21,6 +21,13 @@
     document.getElementById("add-tag").addEventListener("click", () => {
         const input = document.getElementById("new-tag"); addTag(input.value, true); input.value = "";
     });
+    document.getElementById("delete-book").addEventListener("click", async () => {
+        if (!BookRent.confirmDeleteBook(form.elements.title.value)) return;
+        try {
+            await request(`/admin/books/${id}`, { method: "DELETE" });
+            sessionStorage.setItem("adminMessage", "Book deleted."); BookRent.go("/admin.html");
+        } catch (error) { message.textContent = `Error: ${error.message}`; }
+    });
     form.addEventListener("submit", async event => {
         event.preventDefault();
         const values = new FormData(form);
@@ -39,6 +46,7 @@
             for (const key of ["title", "author", "genre", "publicationYear", "description"]) form.elements[key].value = book[key];
             for (const tag of book.tags) addTag(tag, true);
             document.getElementById("editor-title").textContent = "Edit Book";
+            document.getElementById("delete-book").hidden = false;
         }
         document.getElementById("editor").hidden = false; message.textContent = "";
     } catch (error) { message.textContent = `Error: ${error.message}`; }

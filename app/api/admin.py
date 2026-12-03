@@ -434,3 +434,18 @@ def retire_admin_book_copy(copy_id: str, current_admin: User = Depends(require_a
 @router.get("/tags")
 def list_admin_tags(current_admin: User = Depends(require_admin), db: Session = Depends(get_db)):
     return [tag.name for tag in db.query(Tag).order_by(Tag.name).all()]
+
+
+@router.delete("/books/{book_id}")
+def delete_admin_book(book_id: int, current_admin: User = Depends(require_admin), db: Session = Depends(get_db)):
+    return admin_catalog_service.delete_book(db, book_id)
+
+
+@router.get("/tag-details")
+def list_admin_tag_details(current_admin: User = Depends(require_admin), db: Session = Depends(get_db)):
+    return admin_catalog_service.list_tag_details(db)
+
+
+@router.delete("/tags/{tag_id}")
+def delete_admin_tag(tag_id: int, current_admin: User = Depends(require_admin), db: Session = Depends(get_db)):
+    return admin_catalog_service.delete_tag(db, tag_id)

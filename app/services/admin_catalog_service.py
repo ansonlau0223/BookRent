@@ -2,12 +2,15 @@ from collections import Counter
 from uuid import uuid4
 
 from fastapi import HTTPException
-from sqlalchemy import func
+from sqlalchemy import delete, func, or_
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, selectinload
 
 from app.models.book import Book, BookCopy
-from app.models.tag import Tag
+from app.models.tag import Tag, book_tags
+from app.models.rental import Rental
+from app.models.reservation import Reservation
+from app.models.review import Review
 from app.schemas.admin_book import AdminBookCreate, AdminBookUpdate
 from app.services.reservation_service import lock_book
 
@@ -109,6 +112,60 @@ def retire_copy(db: Session, copy_id: str):
         copy.status = "retired"
         db.commit()
         return {"bookCopyId": copy.id, "bookId": copy.book_id, "status": copy.status}
+    except Exception:
+        db.rollback()
+        raise
+
+
+def delete_book(db: Session, book_id: int):
+    try:
+        book = lock_book(db, book_id)
+        copies = db.query(BookCopy).filter(BookCopy.book_id == book_id).with_for_update().all()
+        copy_ids = [copy.id for copy in copies]
+        history = (
+            db.query(Rental.id).filter(or_(Rental.book_id == book_id, Rental.book_copy_id.in_(copy_ids))).first()
+            or db.query(Reservation.id).filter(or_(Reservation.book_id == book_id, Reservation.book_copy_id.in_(copy_ids))).first()
+            or db.query(Review.id).filter(Review.book_id == book_id).first()
+        )
+        if history:
+            raise HTTPException(status_code=409, detail="Book cannot be deleted because historical records reference it.")
+        if any(copy.status not in ("available", "retired") for copy in copies):
+            raise HTTPException(status_code=409, detail="Book cannot be deleted while copies are rented or reserved.")
+        db.execute(delete(book_tags).where(book_tags.c.book_id == book_id))
+        for copy in copies:
+            db.delete(copy)
+        db.flush()
+        db.delete(book)
+        db.commit()
+        return {"id": book_id, "deleted": True}
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(status_code=409, detail="Book cannot be deleted because related records reference it.")
+    except Exception:
+        db.rollback()
+        raise
+
+
+def list_tag_details(db: Session):
+    return [{"id": tag_id, "name": name, "bookCount": count} for tag_id, name, count in (
+        db.query(Tag.id, Tag.name, func.count(book_tags.c.book_id))
+        .outerjoin(book_tags, Tag.id == book_tags.c.tag_id)
+        .group_by(Tag.id, Tag.name).order_by(func.lower(Tag.name), Tag.id).all()
+    )]
+
+
+def delete_tag(db: Session, tag_id: int):
+    try:
+        tag = db.query(Tag).filter(Tag.id == tag_id).with_for_update().first()
+        if tag is None:
+            raise HTTPException(status_code=404, detail="Tag not found")
+        db.execute(delete(book_tags).where(book_tags.c.tag_id == tag_id))
+        db.delete(tag)
+        db.commit()
+        return {"id": tag_id, "deleted": True}
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(status_code=409, detail="Tag is in use; please retry.")
     except Exception:
         db.rollback()
         raise

@@ -111,7 +111,10 @@
             }
         };
     }
-    window.BookRent = { createPager, badge, token, setToken, go, authFetch, authReady, show, highlight, requireLogin, logout, detailLink, bookAction };
+    function confirmDeleteBook(title) {
+        return window.confirm(`Delete "${title}"?\n\nThis is only allowed when the book has no historical rental, reservation or review records.`);
+    }
+    window.BookRent = { confirmDeleteBook, createPager, badge, token, setToken, go, authFetch, authReady, show, highlight, requireLogin, logout, detailLink, bookAction };
     document.addEventListener("DOMContentLoaded", () => {
         setupNav();
         document.querySelectorAll(".password-toggle").forEach(button => {

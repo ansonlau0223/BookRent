@@ -268,3 +268,60 @@ def test_reservation_creation_time_in_user_and_admin_responses(client_db):
     admin_row = client.get("/admin/reservations").json()[0]
     assert user_row["createdAt"] is not None
     assert user_row["createdAt"] == admin_row["createdAt"]
+
+
+def test_delete_unused_book_and_safe_copies(client_db):
+    client, db, _ = client_db
+    book_id = client.post('/admin/books', json=BOOK).json()['id']
+    first = client.post(f'/admin/books/{book_id}/copies').json()['bookCopyId']
+    second = client.post(f'/admin/books/{book_id}/copies').json()['bookCopyId']
+    assert client.delete(f'/admin/book-copies/{second}').status_code == 200
+    assert client.delete(f'/admin/books/{book_id}').status_code == 200
+    assert db.get(Book, book_id) is None
+    assert db.get(BookCopy, first) is None and db.get(BookCopy, second) is None
+    assert client.delete(f'/admin/books/{book_id}').status_code == 404
+
+
+@pytest.mark.parametrize('status', ['rented', 'reserved'])
+def test_delete_book_rejects_unavailable_copy(client_db, status):
+    client, db, _ = client_db
+    book_id = client.post('/admin/books', json=BOOK).json()['id']
+    db.add(BookCopy(id='protected-copy', book_id=book_id, status=status)); db.commit()
+    assert client.delete(f'/admin/books/{book_id}').status_code == 409
+    assert db.get(BookCopy, 'protected-copy') is not None
+
+
+@pytest.mark.parametrize('kind,status', [('rental','active'), ('rental','returned'), ('reservation','waiting'), ('reservation','ready'), ('reservation','cancelled'), ('review','')])
+def test_delete_book_rejects_history(client_db, kind, status):
+    from app.models.review import Review
+    client, db, _ = client_db
+    book_id = client.post('/admin/books', json=BOOK).json()['id']
+    db.add(BookCopy(id='copy-history', book_id=book_id, status='retired')); db.flush()
+    if kind == 'rental':
+        row = Rental(user_id=2, book_id=book_id, book_copy_id='copy-history', start_date=date.today(), due_date=date.today(), status=status)
+    elif kind == 'reservation':
+        row = Reservation(user_id=2, book_id=book_id, book_copy_id='copy-history' if status == 'ready' else None, status=status)
+    else:
+        row = Review(user_id=2, book_id=book_id, rating=5)
+    db.add(row); db.commit()
+    response = client.delete(f'/admin/books/{book_id}')
+    assert response.status_code == 409 and 'historical' in response.json()['detail']
+    assert db.get(Book, book_id) is not None and db.get(BookCopy, 'copy-history') is not None
+
+
+def test_delete_tag_detaches_books_and_requires_admin(client_db):
+    client, db, user = client_db
+    book_id = client.post('/admin/books', json=BOOK).json()['id']
+    unused = Tag(name='unused'); db.add(unused); db.commit(); unused_id = unused.id
+    details = client.get('/admin/tag-details').json()
+    used = next(tag for tag in details if tag['name'] == 'systems')
+    assert used['bookCount'] == 1
+    assert client.delete(f'/admin/tags/{unused_id}').status_code == 200
+    assert client.delete(f"/admin/tags/{used['id']}").status_code == 200
+    db.expire_all()
+    assert db.get(Book, book_id) is not None and db.get(Book, book_id).tags == []
+    assert client.delete('/admin/tags/999999').status_code == 404
+    app.dependency_overrides[get_current_user] = lambda: user
+    assert client.delete(f'/admin/books/{book_id}').status_code == 403
+    assert client.get('/admin/tag-details').status_code == 403
+    assert client.delete('/admin/tags/999999').status_code == 403
