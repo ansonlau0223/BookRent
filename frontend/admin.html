@@ -169,6 +169,9 @@
             if (!rentals.length) addLine(container, "No rentals.");
             for (const rental of rentals) {
                 const line = addLine(container, `Rental ${rental.id} | User ${rental.userId} | Book ${rental.bookId} | Copy ${rental.bookCopyId} | Due ${rental.dueDate} | ${rental.status}`);
+                if (rental.pickupLocation) {
+                    line.appendChild(document.createTextNode(` | Pickup: ${rental.pickupLocation}`));
+                }
                 addButton(line, "Confirm Return", () => performAction(`/admin/rentals/${rental.id}/return`, "Rental returned.", refreshRentals));
                 addButton(line, "Admin Cancel", () => performAction(`/admin/rentals/${rental.id}/cancel`, "Rental cancelled.", refreshRentals));
             }

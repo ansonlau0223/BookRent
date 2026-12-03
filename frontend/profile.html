@@ -166,6 +166,12 @@
                     ${rental.status}
                 `;
 
+                if (rental.pickupLocation) {
+                    const pickup = document.createElement("p");
+                    pickup.textContent = `Pickup location: ${rental.pickupLocation}`;
+                    item.appendChild(pickup);
+                }
+
                 rentalContainer.appendChild(
                     item
                 );

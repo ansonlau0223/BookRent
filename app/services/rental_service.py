@@ -3,6 +3,7 @@ from datetime import date, timedelta
 from fastapi import HTTPException
 from sqlalchemy.orm import Session
 import hashlib
+import json
 from app.models.book import Book, BookCopy
 from app.models.rental import Rental
 from app.models.email_outbox import EmailOutbox
@@ -15,13 +16,20 @@ def create_rental(
     user_id: int,
     book_id: int,
     rental_period_days: int,
-    idempotency_key: str
+    idempotency_key: str,
+    pickup_location: str | None = None
 ):
     book = lock_book(db, book_id)
 
-    request_text = (
-        f"{book_id}:{rental_period_days}"
-    )
+    pickup_location = pickup_location.strip() or None if pickup_location is not None else None
+    # Keep the legacy hash for no location so old idempotency keys remain valid.
+    if pickup_location is None:
+        request_text = f"{book_id}:{rental_period_days}"
+    else:
+        request_text = json.dumps(
+            [book_id, rental_period_days, pickup_location],
+            ensure_ascii=False, separators=(",", ":")
+        )
 
     request_hash = hashlib.sha256(
         request_text.encode()
@@ -61,7 +69,8 @@ def create_rental(
             "dueDate":
                 existing_rental.due_date,
             "status":
-                existing_rental.status
+                existing_rental.status,
+            "pickupLocation": existing_rental.pickup_location
         }
     
     user = db.query(User).filter(User.id == user_id).first()
@@ -116,7 +125,8 @@ def create_rental(
             due_date=due_date,
             status="active",
             idempotency_key=idempotency_key,
-            request_hash=request_hash
+            request_hash=request_hash,
+            pickup_location=pickup_location
         )
 
         copy.status = "rented"
@@ -154,7 +164,8 @@ def create_rental(
             "bookCopyId": copy.id,
             "startDate": start_date,
             "dueDate": due_date,
-            "status": rental.status
+            "status": rental.status,
+            "pickupLocation": rental.pickup_location
         }
 
     except HTTPException:
@@ -189,7 +200,8 @@ def get_user_rentals(
             "bookCopyId": rental.book_copy_id,
             "startDate": rental.start_date,
             "dueDate": rental.due_date,
-            "status": rental.status
+            "status": rental.status,
+            "pickupLocation": rental.pickup_location
         })
 
     return result

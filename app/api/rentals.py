@@ -46,7 +46,8 @@ def rent_book(
         current_user.id,
         book_id,
         request.rentalPeriodDays,
-        idempotency_key
+        idempotency_key,
+        request.pickupLocation
     )
 
 @router.get(

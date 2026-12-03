@@ -203,6 +203,7 @@ def get_active_rentals(
             "bookCopyId": rental.book_copy_id,
             "startDate": rental.start_date,
             "dueDate": rental.due_date,
+            "pickupLocation": rental.pickup_location,
             "status": rental.status
         }
         for rental in rentals
@@ -236,6 +237,7 @@ def get_overdue_rentals(
             "bookCopyId": rental.book_copy_id,
             "startDate": rental.start_date,
             "dueDate": rental.due_date,
+            "pickupLocation": rental.pickup_location,
             "status": rental.status
         }
         for rental in rentals

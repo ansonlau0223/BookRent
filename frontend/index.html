@@ -74,6 +74,10 @@
 
     <h2>Books</h2>
 
+    <label for="pickup-location">Pickup location (optional)</label>
+    <input id="pickup-location" type="text" maxlength="200">
+
+
     <button
         id="refresh-books-button"
         data-ai-target="refresh-books"
@@ -411,7 +415,8 @@
                     },
 
                     body: JSON.stringify({
-                        rentalPeriodDays: 30
+                        rentalPeriodDays: 30,
+                        pickupLocation: document.getElementById("pickup-location").value.trim() || null
                     })
                 }
             );

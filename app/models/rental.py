@@ -55,3 +55,8 @@ class Rental(Base):
         String(64),
         nullable=True
     )
+
+    pickup_location: Mapped[str | None] = mapped_column(
+        String(200),
+        nullable=True
+    )
