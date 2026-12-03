@@ -2,6 +2,8 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
+    database_url: str
+
     jwt_secret: str
     jwt_algorithm: str = "HS256"
     access_token_expire_minutes: int = 60
@@ -13,6 +15,8 @@ class Settings(BaseSettings):
     brevo_api_key: str | None = None
     brevo_sender_email: str | None = None
     brevo_sender_name: str = "BookRent"
+    admin_email: str = "BookRent-notify@outlook.com"
+    admin_password: str
 
 
 settings = Settings()

@@ -11,7 +11,7 @@ from fastapi.responses import JSONResponse
 from fastapi import Request
 from app.db.session import SessionLocal
 from app.workers.email_worker import email_worker
-from app.api import auth, books, rentals, reservations, ai
+from app.api import auth, books, rentals, reservations, ai, admin
 
 logging.basicConfig(
     level=logging.INFO,
@@ -132,6 +132,7 @@ app.include_router(auth.router)
 app.include_router(rentals.router)
 app.include_router(reservations.router)
 app.include_router(ai.router)
+app.include_router(admin.router)
 
 
 @app.get("/health")

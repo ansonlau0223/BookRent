@@ -1,14 +1,11 @@
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
-
-DATABASE_URL = (
-    "postgresql+psycopg://bookrent:bookrent@localhost:5432/bookrent"
-)
+from app.core.config import settings
 
 
 engine = create_engine(
-    DATABASE_URL
+    settings.database_url
 )
 
 
