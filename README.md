@@ -1,0 +1,92 @@
+# BookRent
+
+BookRent is a book rental and reservation system. It provides sign-in and role-based access, inventory for individual physical copies, concurrency-aware rentals and reservations, an AI catalog and site assistant, email notifications through a transactional outbox with retry backoff, and an admin dashboard.
+
+## Architecture
+
+- **FastAPI** receives requests, serves the static HTML pages, and enforces authentication and admin authorization.
+- **Services** implement catalog, rental, reservation, account, and email workflows.
+- **SQLAlchemy and PostgreSQL** store the catalog, copies, users, rentals, reservations, and email outbox.
+- **Frontend pages** in `frontend/` are served by the application.
+- An in-process **email worker** polls the outbox every 10 seconds. OpenRouter provides optional AI assistance; Brevo provides optional email delivery.
+
+Run one application process/replica with this setup: each app process starts its own email worker, and the current outbox worker does not coordinate claims across replicas.
+
+## Requirements
+
+- Python 3.14 (the version used for local testing and the application image).
+- Docker Desktop or Docker Engine with the Compose plugin.
+- PostgreSQL 16, provided by Docker Compose. Local commands below use port 5432.
+
+Direct dependencies are pinned in `requirements.txt`; transitive packages are resolved by pip. Docker images may need network access to download dependencies on the first build.
+
+## Configuration and secrets
+
+Copy `.env.example` to `.env` and replace its placeholders with your own values. In PowerShell:
+
+```powershell
+Copy-Item .env.example .env
+```
+
+Set a strong unique `JWT_SECRET`, `ADMIN_PASSWORD`, and `POSTGRES_PASSWORD`, and choose `ADMIN_EMAIL`. Keep PostgreSQL credentials consistent between `POSTGRES_*` and the host-side `DATABASE_URL`. Use URL-safe characters for the database user and password because Compose inserts them into the container's connection URL. If you use a custom host port, update `DATABASE_URL` accordingly. An existing PostgreSQL volume keeps the credentials with which it was initialized; changing `.env` alone does not change that database password.
+
+`.env` is ignored by Git and excluded from the Docker build context. `.env.example` contains placeholders only. Leave the OpenRouter and Brevo values blank if those providers are not configured. The assistant falls back to its rule-based provider; email jobs cannot be delivered without Brevo and will eventually appear in the failed-email dashboard. Never commit real credentials.
+
+## Local development
+
+From the repository root, create and activate a virtual environment, then install dependencies:
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt
+```
+
+For Windows Command Prompt use `.venv\Scripts\activate.bat`; on macOS/Linux use `source .venv/bin/activate`.
+
+After creating `.env`, start the database and apply all migrations **before starting the app**:
+
+```powershell
+docker compose up -d db
+python -m alembic upgrade head
+python -m app.db.seed
+uvicorn app.main:app --reload
+```
+
+The seed command inserts sample books only if the catalog is empty. It creates the configured admin account if absent; if the email already exists, it sets that account's role to admin and does not replace its password. Use the seed command only for a development database you intend to populate. Open `http://127.0.0.1:8000/` and the interactive API docs at `/docs`.
+
+## Docker Compose
+
+After configuring `.env`, build and start the database, apply migrations, optionally seed development data, and start the application:
+
+```powershell
+docker compose build
+docker compose up -d db
+docker compose run --rm app python -m alembic upgrade head
+docker compose run --rm app python -m app.db.seed
+docker compose up -d app
+```
+
+Compose waits for PostgreSQL's healthcheck before running the app or one-off commands. The app connects to host `db` inside Compose and is published at `http://localhost:8000/`; PostgreSQL data stays in the existing `bookrent_data` volume. The seed command is optional and is intended for development. Migrations are explicit, not automatically run at startup. `docker compose down` stops the stack without deleting its volume.
+
+## Testing and contract
+
+```powershell
+python -m pytest
+```
+
+The suite includes a drift check comparing the generated OpenAPI schema against `contract/openapi.json`. When intentionally changing the API contract, regenerate that file and rerun the suite.
+
+## Health and operations
+
+- `GET /health/live` reports whether the application process is running and does not query external dependencies.
+- `GET /health/ready` checks database connectivity; it returns 200 when ready or 503 when the database cannot be reached. It does not depend on OpenRouter or Brevo.
+
+Requests receive an `X-Correlation-ID` (or reuse one supplied by the caller). Request start and finish events and unhandled exceptions are logged with the ID. The global exception handler attempts an admin email alert for unexpected errors when Brevo is configured; a provider failure does not replace the error response. Failed email jobs are visible in the admin dashboard.
+
+## Core workflows
+
+- A signed-in user rents an available physical copy, optionally specifying a pickup location. The rental request requires an `Idempotency-Key`.
+- If no copy is available, a user can join the waiting reservation queue. When an administrator confirms a physical return, the first waiting reservation becomes ready and owns that exact copy; otherwise the copy becomes available.
+- The ready user rents the reserved copy. Cancelling a ready reservation or an active rental can transfer its copy to the next waiting reservation.
+- Email notifications are saved in the same database transaction as the relevant action. The worker retries failed sends after 30 seconds, then 60 seconds; the third failure is marked failed. An administrator can retry a failed job from the dashboard.

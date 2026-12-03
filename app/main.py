@@ -1,7 +1,7 @@
 from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
 import asyncio
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, suppress
 from sqlalchemy import text
 import logging
 import uuid
@@ -33,9 +33,12 @@ async def lifespan(app: FastAPI):
         email_worker()
     )
 
-    yield
-
-    worker_task.cancel()
+    try:
+        yield
+    finally:
+        worker_task.cancel()
+        with suppress(asyncio.CancelledError):
+            await worker_task
 
 app = FastAPI(
     title="BookRent API",
@@ -161,7 +164,10 @@ def liveness():
     }
 
 
-@app.get("/health/ready")
+@app.get(
+    "/health/ready",
+    responses={503: {"description": "Database unavailable"}}
+)
 def readiness():
     db = SessionLocal()
 
@@ -174,6 +180,12 @@ def readiness():
             "status": "ready"
         }
 
+    except Exception:
+        logger.exception("Readiness check failed: database unavailable")
+        return JSONResponse(
+            status_code=503,
+            content={"status": "not_ready", "detail": "Database unavailable"}
+        )
     finally:
         db.close()
 
