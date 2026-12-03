@@ -153,6 +153,7 @@ class OpenRouterProvider(AIProvider):
             context_text = (
                 "\n\nCURRENT PAGE STATE\n"
                 f"Logged in: {page_context.loggedIn}\n"
+                f"Verified role: {page_context.role}\n"
                 "Visible UI targets:\n"
                 + "\n".join(
                     f"- {target}"
@@ -208,6 +209,10 @@ For WEBSITE_GUIDANCE:
 
 - If the requested feature is on another page,
   return that page path and the target on that page.
+
+- Only guide a user to the admin page when Verified role is admin.
+- Known admin targets: admin-dashboard, admin-rentals, admin-overdue,
+  admin-reservations, admin-users, admin-failed-emails.
 
 - Known profile targets:
   profile

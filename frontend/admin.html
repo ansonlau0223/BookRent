@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <title>BookRent - Admin</title>
+    <style>
+        .ai-highlight { outline: 3px solid orange; outline-offset: 4px; }
+    </style>
+</head>
+<body>
+    <h1>Admin dashboard</h1>
+    <nav><a href="/">Home</a> | <a href="/profile.html">Profile</a></nav>
+    <p id="message" role="status" aria-live="polite">Checking admin access...</p>
+    <main id="admin-controls" hidden>
+        <section data-ai-target="admin-dashboard">
+            <h2>Dashboard</h2><div id="dashboard"></div>
+        </section>
+        <section data-ai-target="admin-rentals">
+            <h2>Active rentals</h2><div id="rentals"></div>
+        </section>
+        <section data-ai-target="admin-overdue">
+            <h2>Overdue rentals</h2><div id="overdue"></div>
+        </section>
+        <section data-ai-target="admin-reservations">
+            <h2>Reservations</h2><div id="reservations"></div>
+        </section>
+        <section data-ai-target="admin-users">
+            <h2>Users</h2><div id="users"></div>
+        </section>
+        <section data-ai-target="admin-failed-emails">
+            <h2>Failed emails</h2><div id="failed-emails"></div>
+        </section>
+    </main>
+    <script>
+        const accessToken = localStorage.getItem("accessToken") || "";
+        const message = document.getElementById("message");
+
+        async function request(path, options = {}) {
+            const response = await fetch(path, {
+                ...options,
+                headers: { "Authorization": `Bearer ${accessToken}` }
+            });
+            if (response.status === 401 || response.status === 403) {
+                window.location.href = "/";
+                throw new Error("Admin access required.");
+            }
+            if (!response.ok) {
+                let detail = `Request failed (${response.status}).`;
+                try {
+                    const body = await response.json();
+                    if (typeof body.detail === "string") detail = body.detail;
+                } catch (error) { /* Keep the status message. */ }
+                throw new Error(detail);
+            }
+            return response.json();
+        }
+
+        function addLine(container, text) {
+            const line = document.createElement("p");
+            line.textContent = text;
+            container.appendChild(line);
+            return line;
+        }
+
+        function addButton(line, label, action) {
+            const button = document.createElement("button");
+            button.textContent = label;
+            button.addEventListener("click", async () => {
+                button.disabled = true;
+                try { await action(); }
+                finally { button.disabled = false; }
+            });
+            line.appendChild(document.createTextNode(" "));
+            line.appendChild(button);
+        }
+
+        async function loadDashboard() {
+            const data = await request("/admin/dashboard");
+            const container = document.getElementById("dashboard");
+            container.replaceChildren();
+            for (const [label, value] of [
+                ["Total books", data.totalBooks], ["Total users", data.totalUsers],
+                ["Active rentals", data.activeRentals], ["Overdue rentals", data.overdueRentals],
+                ["Waiting reservations", data.waitingReservations], ["Failed emails", data.failedEmails]
+            ]) addLine(container, `${label}: ${value}`);
+        }
+
+        async function loadRentals(path, containerId) {
+            const rentals = await request(path);
+            const container = document.getElementById(containerId);
+            container.replaceChildren();
+            if (!rentals.length) addLine(container, "No rentals.");
+            for (const rental of rentals) {
+                const line = addLine(container, `Rental ${rental.id} | User ${rental.userId} | Book ${rental.bookId} | Copy ${rental.bookCopyId} | Due ${rental.dueDate} | ${rental.status}`);
+                addButton(line, "Confirm Return", () => performAction(`/admin/rentals/${rental.id}/return`, "Rental returned.", refreshRentals));
+                addButton(line, "Admin Cancel", () => performAction(`/admin/rentals/${rental.id}/cancel`, "Rental cancelled.", refreshRentals));
+            }
+        }
+
+        async function refreshRentals() {
+            await Promise.all([loadDashboard(), loadRentals("/admin/rentals/active", "rentals"), loadRentals("/admin/rentals/overdue", "overdue"), loadReservations(), loadUsers()]);
+        }
+
+        async function loadReservations() {
+            const reservations = await request("/admin/reservations");
+            const container = document.getElementById("reservations");
+            container.replaceChildren();
+            if (!reservations.length) addLine(container, "No reservations.");
+            for (const reservation of reservations) {
+                const line = addLine(container, `Reservation ${reservation.id} | User ${reservation.userId} | Book ${reservation.bookId} | ${reservation.status}`);
+                if (reservation.status === "waiting") {
+                    addButton(line, "Cancel", () => performAction(`/admin/reservations/${reservation.id}/cancel`, "Reservation cancelled.", async () => Promise.all([loadDashboard(), loadReservations(), loadUsers()])));
+                }
+            }
+        }
+
+        async function loadUsers() {
+            const users = await request("/admin/users");
+            const container = document.getElementById("users");
+            container.replaceChildren();
+            if (!users.length) addLine(container, "No users.");
+            for (const user of users) addLine(container, `ID ${user.id} | ${user.email} | ${user.role} | Active rentals: ${user.activeRentals} | Active reservations: ${user.activeReservations}`);
+        }
+
+        async function loadFailedEmails() {
+            const jobs = await request("/admin/failed-emails");
+            const container = document.getElementById("failed-emails");
+            container.replaceChildren();
+            if (!jobs.length) addLine(container, "No failed emails.");
+            for (const job of jobs) {
+                const line = addLine(container, `ID ${job.id} | ${job.recipient} | ${job.subject} | Retry count: ${job.retryCount}`);
+                addButton(line, "Retry", () => performAction(`/admin/failed-emails/${job.id}/retry`, "Email retry completed.", async () => Promise.all([loadDashboard(), loadFailedEmails()])));
+            }
+        }
+
+        async function performAction(path, success, refresh) {
+            try {
+                await request(path, { method: "POST" });
+                try {
+                    await refresh();
+                    message.textContent = success;
+                } catch (error) {
+                    message.textContent = `${success} Refresh failed: ${error.message}`;
+                }
+            } catch (error) {
+                message.textContent = `Error: ${error.message}`;
+                try { await refresh(); } catch (refreshError) { /* Keep the action error. */ }
+            }
+        }
+
+        async function start() {
+            if (!accessToken) { window.location.href = "/"; return; }
+            try {
+                const profile = await request("/auth/profile");
+                if (profile.role !== "admin") { window.location.href = "/"; return; }
+                document.getElementById("admin-controls").hidden = false;
+                message.textContent = "";
+                const target = sessionStorage.getItem("aiTarget");
+                if (target !== null) {
+                    sessionStorage.removeItem("aiTarget");
+                    const element = Array.from(document.querySelectorAll("[data-ai-target]"))
+                        .find(item => item.dataset.aiTarget === target);
+                    if (element) {
+                        element.classList.add("ai-highlight");
+                        element.scrollIntoView({ behavior: "smooth", block: "center" });
+                    }
+                }
+                await Promise.all([refreshRentals(), loadUsers(), loadFailedEmails()]);
+            } catch (error) {
+                message.textContent = `Error: ${error.message}`;
+            }
+        }
+        start();
+    </script>
+</body>
+</html>

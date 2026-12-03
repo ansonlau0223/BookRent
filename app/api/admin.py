@@ -9,7 +9,6 @@ from app.models.reservation import Reservation
 from app.db.session import get_db
 from app.models.email_outbox import EmailOutbox
 from app.api.dependencies import require_admin
-from app.models.user import User
 from app.services.email_service import send_email_job
 from app.services.rental_service import return_rental
 
@@ -32,11 +31,7 @@ def admin_dashboard(
     )
 
     total_users = (
-        db.query(User)
-        .filter(
-            User.role == "user"
-        )
-        .count()
+        db.query(User).count()
     )
 
     active_rentals = (

@@ -255,7 +255,8 @@
 
                     headers: {
                         "Content-Type":
-                            "application/json"
+                            "application/json",
+                        ...(accessToken ? { "Authorization": `Bearer ${accessToken}` } : {})
                     },
 
                     body: JSON.stringify({
