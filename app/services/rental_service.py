@@ -91,17 +91,47 @@ def create_rental(
         .first()
     )
 
+    copy = (
+        db.query(BookCopy)
+        .filter(
+            BookCopy.book_id == book_id,
+            BookCopy.status == "available"
+        )
+        .with_for_update()
+        .first()
+    )
     if (
-        ready_reservation is not None
-        and ready_reservation.user_id
-        != user_id
+        copy is None
+        and ready_reservation is not None
+        and ready_reservation.user_id == user_id
     ):
+        copy = (
+            db.query(BookCopy)
+            .filter(
+                BookCopy.book_id == book_id,
+                BookCopy.status == "reserved"
+            )
+            .with_for_update()
+            .first()
+        )
+
+    if copy is None:
+        if (
+            ready_reservation is not None
+            and ready_reservation.user_id
+            != user_id
+        ):
+            raise HTTPException(
+                status_code=409,
+                detail=(
+                    "This book is currently reserved "
+                    "for another user"
+                )
+            )
+
         raise HTTPException(
             status_code=409,
-            detail=(
-                "This book is currently reserved "
-                "for another user"
-            )
+            detail="No copy is currently available"
         )
     
     try:
