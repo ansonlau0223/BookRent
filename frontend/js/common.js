@@ -20,6 +20,8 @@
     const addLink = (nav, text, href, target) => {
         const link = document.createElement("a"); link.textContent = text; link.href = href;
         if (target) link.dataset.aiTarget = target;
+        const current = location.pathname === "/index.html" ? "/" : location.pathname;
+        if (href === current || (href === "/" && current === "/book.html")) link.setAttribute("aria-current", "page");
         nav.appendChild(link);
     };
     async function profile() {
@@ -44,6 +46,8 @@
         const user = await authReady;
         nav.replaceChildren();
         addLink(nav, "BookRent", "/"); nav.firstChild.className = "brand";
+        const mark = document.createElement("span"); mark.className = "brand-mark"; mark.setAttribute("aria-hidden", "true"); mark.textContent = "B";
+        nav.firstChild.prepend(mark);
         addLink(nav, "Home", "/");
         if (user) {
             addLink(nav, "Profile", "/profile.html", "profile-nav");
@@ -81,6 +85,15 @@
             if (onSuccess) await onSuccess();
         } catch (error) { show("message", error.message || "Request failed."); }
     }
-    window.BookRent = { token, setToken, go, authFetch, authReady, show, highlight, requireLogin, logout, detailLink, bookAction };
+    function badge(value) {
+        const element = document.createElement("span");
+        const status = String(value || "unknown");
+        element.textContent = status.replaceAll("_", " ");
+        const key = status.toLowerCase().replaceAll("_", "-");
+        const types = ["available", "ready", "active", "unavailable", "waiting", "overdue", "cancelled", "failed"];
+        element.className = `badge${types.includes(key) ? ` badge-${key}` : ""}`;
+        return element;
+    }
+    window.BookRent = { badge, token, setToken, go, authFetch, authReady, show, highlight, requireLogin, logout, detailLink, bookAction };
     document.addEventListener("DOMContentLoaded", setupNav);
 })();

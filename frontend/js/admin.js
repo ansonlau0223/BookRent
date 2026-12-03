@@ -29,6 +29,8 @@
         function addButton(line, label, action) {
             const button = document.createElement("button");
             button.textContent = label;
+            if (["Admin Cancel", "Cancel", "Retire Copy"].includes(label)) button.className = "button-danger";
+            else if (["Edit Book", "Add Copy", "Retry"].includes(label)) button.className = "button-secondary";
             button.addEventListener("click", async () => {
                 button.disabled = true;
                 try { await action(); }
@@ -46,7 +48,12 @@
                 ["Total books", data.totalBooks], ["Total users", data.totalUsers],
                 ["Active rentals", data.activeRentals], ["Overdue rentals", data.overdueRentals],
                 ["Waiting reservations", data.waitingReservations], ["Failed emails", data.failedEmails]
-            ]) addLine(container, `${label}: ${value}`);
+            ]) {
+                const stat = document.createElement("div"); stat.className = "dashboard-stat";
+                const number = document.createElement("strong"); number.textContent = value;
+                const title = document.createElement("span"); title.className = "book-meta"; title.textContent = label;
+                stat.append(number, title); container.appendChild(stat);
+            }
         }
 
         let editingBookId = null;

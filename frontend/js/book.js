@@ -9,20 +9,30 @@
             if (!bookResponse.ok || !reviewResponse.ok) throw new Error("Book not found or could not be loaded.");
             const book = await bookResponse.json(), reviewData = await reviewResponse.json();
             details.replaceChildren();
-            const title = document.createElement("h1"); title.textContent = book.title; details.appendChild(title);
-            for (const text of [`Author: ${book.author}`, `Genre: ${book.genre}`, `Year: ${book.publicationYear}`, book.description, `Tags: ${book.tags.join(", ") || "-"}`, `Rating: ${reviewData.averageRating ?? "No ratings"} (${reviewData.reviewCount} reviews)`, `Available copies: ${book.availableCopies}`]) {
-                const p = document.createElement("p"); p.textContent = text; details.appendChild(p);
-            }
+            const category = document.createElement("p"); category.className = "eyebrow"; category.textContent = book.genre;
+            const title = document.createElement("h1"); title.textContent = book.title;
+            const author = document.createElement("p"); author.className = "lede"; author.textContent = `By ${book.author} · ${book.publicationYear}`;
+            const info = document.createElement("div"); info.className = "book-info";
+            const available = BookRent.badge(book.availableCopies > 0 ? "available" : "unavailable"); available.textContent = book.availableCopies > 0 ? `${book.availableCopies} available` : "Unavailable";
+            const rating = document.createElement("span"); rating.className = "book-meta"; rating.textContent = `Rating: ${reviewData.averageRating ?? "No ratings"} (${reviewData.reviewCount} reviews)`;
+            info.append(available, rating);
+            const description = document.createElement("p"); description.className = "book-description"; description.textContent = book.description;
+            const tags = document.createElement("div"); tags.className = "book-tags"; for (const tag of book.tags) tags.appendChild(BookRent.badge(tag));
+            const actions = document.createElement("div"); actions.className = "book-actions-panel";
+            const heading = document.createElement("h2"); heading.textContent = "Rent or reserve";
             const label = document.createElement("label"); label.htmlFor = "pickup-location"; label.textContent = "Pickup location (optional)";
-            const pickup = document.createElement("input"); pickup.id = "pickup-location"; pickup.maxLength = 200; details.append(label, pickup);
+            const pickup = document.createElement("input"); pickup.id = "pickup-location"; pickup.maxLength = 200; pickup.placeholder = "e.g. Front Desk";
+            const buttons = document.createElement("div"); buttons.className = "action-row book-actions";
             for (const action of ["rent", "reserve"]) {
                 const button = document.createElement("button"); button.textContent = action === "rent" ? "Rent" : "Reserve";
+                if (action === "reserve") button.className = "button-secondary";
                 button.dataset.aiTarget = `catalog-${action}-book-${id}`;
-                button.addEventListener("click", () => BookRent.bookAction(id, action, pickup.value, load)); details.append(button, document.createTextNode(" "));
+                button.addEventListener("click", () => BookRent.bookAction(id, action, pickup.value, load)); buttons.appendChild(button);
             }
+            actions.append(heading, label, pickup, buttons); details.append(category, title, author, info, description, tags, actions);
             reviews.replaceChildren();
             if (!reviewData.reviews.length) reviews.textContent = "No reviews yet.";
-            for (const review of reviewData.reviews) { const p = document.createElement("p"); p.textContent = `User ${review.userId}: ${review.rating}/5 — ${review.comment || ""}`; reviews.appendChild(p); }
+            for (const review of reviewData.reviews) { const p = document.createElement("p"); p.className = "record"; p.textContent = `User ${review.userId}: ${review.rating}/5 — ${review.comment || ""}`; reviews.appendChild(p); }
             document.dispatchEvent(new Event("bookrent:page-ready"));
         } catch (error) { details.textContent = error.message || "Could not load book."; }
     }

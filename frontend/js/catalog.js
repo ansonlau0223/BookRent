@@ -8,17 +8,26 @@
             const books = await response.json(); list.replaceChildren();
             if (!books.length) { list.textContent = "No books found."; return; }
             for (const book of books) {
-                const card = document.createElement("article"); card.className = "card";
+                const card = document.createElement("article"); card.className = "card book-card";
+                const category = document.createElement("p"); category.className = "eyebrow"; category.textContent = book.genre;
                 const title = document.createElement("h3"); BookRent.detailLink(book, title);
-                const details = document.createElement("p"); details.textContent = `${book.author} | ${book.genre} | Available: ${book.availableCopies}`;
-                card.append(title, details);
+                const author = document.createElement("p"); author.className = "book-meta"; author.textContent = `By ${book.author} · ${book.publicationYear}`;
+                const rating = document.createElement("p"); rating.className = "book-meta"; rating.textContent = book.averageRating == null ? "No ratings yet" : `${book.averageRating} / 5 · ${book.reviewCount} reviews`;
+                const availability = BookRent.badge(book.availableCopies > 0 ? "available" : "unavailable");
+                availability.textContent = book.availableCopies > 0 ? `${book.availableCopies} available` : "Unavailable";
+                const tags = document.createElement("div"); tags.className = "book-tags";
+                for (const tag of book.tags || []) tags.appendChild(BookRent.badge(tag));
+                const actions = document.createElement("div"); actions.className = "action-row book-actions";
+                const detail = document.createElement("a"); detail.className = "button-link button-secondary"; detail.href = `/book.html?id=${encodeURIComponent(book.id)}`; detail.textContent = "View details";
+                actions.appendChild(detail);
                 for (const action of ["rent", "reserve"]) {
                     const button = document.createElement("button"); button.textContent = action === "rent" ? "Rent" : "Reserve";
+                    if (action === "reserve") button.className = "button-secondary";
                     button.dataset.aiTarget = `catalog-${action}-book-${book.id}`;
                     button.addEventListener("click", () => BookRent.bookAction(book.id, action, document.getElementById("pickup-location").value, loadBooks));
-                    card.append(button, document.createTextNode(" "));
+                    actions.appendChild(button);
                 }
-                list.appendChild(card);
+                card.append(category, title, author, rating, availability, tags, actions); list.appendChild(card);
             }
             document.dispatchEvent(new Event("bookrent:page-ready"));
         } catch (error) { BookRent.show("message", error.message || "Could not load books."); }

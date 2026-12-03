@@ -1,7 +1,7 @@
 <!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>BookRent - Admin</title><link rel="stylesheet" href="/css/styles.css"><script defer src="/js/common.js"></script><script defer src="/js/admin.js"></script></head><body><header><nav id="site-nav" aria-label="Main navigation"></nav></header><p id="message" class="status" role="status" aria-live="polite">Checking admin access...</p>    <main id="admin-controls" hidden>
-        <h1>Admin dashboard</h1>
+        <div class="page-heading"><p class="eyebrow">BookRent management</p><h1>Admin dashboard</h1><p class="lede">A practical overview of your collection and activity.</p></div>
         <section data-ai-target="admin-dashboard">
-            <h2>Dashboard</h2><div id="dashboard"></div>
+            <h2>Dashboard</h2><div id="dashboard" class="dashboard-grid"></div>
         </section>
         <section data-ai-target="admin-catalog">
             <h2>Catalog Management</h2>
@@ -13,25 +13,25 @@
                 <label>Publication year <input name="publicationYear" type="number" min="1" required></label><br>
                 <label>Description <textarea name="description" required></textarea></label><br>
                 <label>Tags (comma-separated) <input name="tags"></label><br>
-                <button type="submit">Save Book</button>
-                <button type="button" id="cancel-edit">Cancel Edit</button>
+                <div class="form-actions action-row"><button type="submit">Save Book</button>
+                <button type="button" class="button-secondary" id="cancel-edit">Cancel Edit</button></div>
             </form>
-            <div id="catalog"></div>
+            <div id="catalog" class="admin-list"></div>
         </section>
         <section data-ai-target="admin-rentals">
-            <h2>Active rentals</h2><div id="rentals"></div>
+            <h2>Active rentals</h2><div id="rentals" class="admin-list"></div>
         </section>
         <section data-ai-target="admin-overdue">
-            <h2>Overdue rentals</h2><div id="overdue"></div>
+            <h2>Overdue rentals</h2><div id="overdue" class="admin-list"></div>
         </section>
         <section data-ai-target="admin-reservations">
-            <h2>Reservations</h2><div id="reservations"></div>
+            <h2>Reservations</h2><div id="reservations" class="admin-list"></div>
         </section>
         <section data-ai-target="admin-users">
-            <h2>Users</h2><div id="users"></div>
+            <h2>Users</h2><div id="users" class="admin-list"></div>
         </section>
         <section data-ai-target="admin-failed-emails">
-            <h2>Failed emails</h2><div id="failed-emails"></div>
+            <h2>Failed emails</h2><div id="failed-emails" class="admin-list"></div>
         </section>
     </main>
 </body></html>
