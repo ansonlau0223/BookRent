@@ -3,35 +3,31 @@
         <section data-ai-target="admin-dashboard">
             <h2>Dashboard</h2><div id="dashboard" class="dashboard-grid"></div>
         </section>
-        <section data-ai-target="admin-catalog">
-            <h2>Catalog Management</h2>
-            <form id="book-form">
-                <h3 id="book-form-title">Add Book</h3>
-                <label>Title <input name="title" required maxlength="255"></label><br>
-                <label>Author <input name="author" required maxlength="255"></label><br>
-                <label>Genre <input name="genre" required maxlength="100"></label><br>
-                <label>Publication year <input name="publicationYear" type="number" min="1" required></label><br>
-                <label>Description <textarea name="description" required></textarea></label><br>
-                <label>Tags (comma-separated) <input name="tags"></label><br>
-                <div class="form-actions action-row"><button type="submit">Save Book</button>
-                <button type="button" class="button-secondary" id="cancel-edit">Cancel Edit</button></div>
-            </form>
+        <details class="admin-section" data-ai-target="admin-catalog"><summary>Catalog Management</summary>
+            <p><a class="button-link" href="/admin-book.html">Add Book</a></p>
+            <label for="filter-catalog">Search title, author, ID, genre, tag or copy status</label><input type="search" id="filter-catalog" data-filter-for="catalog">
+            <label for="catalog-availability">Copy availability</label><select id="catalog-availability"><option value="">All</option><option value="available">Available</option><option value="rented">Rented</option><option value="reserved">Reserved</option></select>
             <div id="catalog" class="admin-list"></div>
-        </section>
-        <section data-ai-target="admin-rentals">
-            <h2>Active rentals</h2><div id="rentals" class="admin-list"></div>
-        </section>
-        <section data-ai-target="admin-overdue">
-            <h2>Overdue rentals</h2><div id="overdue" class="admin-list"></div>
-        </section>
-        <section data-ai-target="admin-reservations">
-            <h2>Reservations</h2><div id="reservations" class="admin-list"></div>
-        </section>
-        <section data-ai-target="admin-users">
-            <h2>Users</h2><div id="users" class="admin-list"></div>
-        </section>
-        <section data-ai-target="admin-failed-emails">
-            <h2>Failed emails</h2><div id="failed-emails" class="admin-list"></div>
-        </section>
+        </details>
+        <details class="admin-section" data-ai-target="admin-rentals"><summary>Active Rentals</summary>
+            <label for="filter-rentals">Search rental, user, book, copy, status or due date</label><input type="search" id="filter-rentals" data-filter-for="rentals">
+            <div id="rentals" class="admin-list"></div>
+        </details>
+        <details class="admin-section" data-ai-target="admin-overdue"><summary>Overdue Rentals</summary>
+            <label for="filter-overdue">Search overdue rental, user, book or copy</label><input type="search" id="filter-overdue" data-filter-for="overdue">
+            <div id="overdue" class="admin-list"></div>
+        </details>
+        <details class="admin-section" data-ai-target="admin-reservations"><summary>Reservations</summary>
+            <label for="filter-reservations">Search reservation, user, book or status</label><input type="search" id="filter-reservations" data-filter-for="reservations">
+            <div id="reservations" class="admin-list"></div>
+        </details>
+        <details class="admin-section" data-ai-target="admin-users"><summary>Users</summary>
+            <label for="filter-users">Search user ID, email or role</label><input type="search" id="filter-users" data-filter-for="users">
+            <div id="users" class="admin-list"></div>
+        </details>
+        <details class="admin-section" data-ai-target="admin-failed-emails"><summary>Failed Emails</summary>
+            <label for="filter-failed-emails">Search recipient, subject or retry count</label><input type="search" id="filter-failed-emails" data-filter-for="failed-emails">
+            <div id="failed-emails" class="admin-list"></div>
+        </details>
     </main>
 </body></html>

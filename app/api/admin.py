@@ -3,6 +3,7 @@ from sqlalchemy.orm import Session
 from datetime import date
 
 from app.models.book import Book, BookCopy
+from app.models.tag import Tag
 from app.models.user import User
 from app.models.rental import Rental
 from app.models.reservation import Reservation
@@ -406,3 +407,8 @@ def add_admin_book_copy(book_id: int, current_admin: User = Depends(require_admi
 def retire_admin_book_copy(copy_id: str, current_admin: User = Depends(require_admin), db: Session = Depends(get_db)):
     """Retire an available copy while preserving its rental and reservation history."""
     return admin_catalog_service.retire_copy(db, copy_id)
+
+
+@router.get("/tags")
+def list_admin_tags(current_admin: User = Depends(require_admin), db: Session = Depends(get_db)):
+    return [tag.name for tag in db.query(Tag).order_by(Tag.name).all()]

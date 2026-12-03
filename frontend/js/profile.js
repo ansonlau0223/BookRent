@@ -1,51 +1,70 @@
 (async () => {
     if (!BookRent.requireLogin("Please log in to open your profile.")) return;
+    let rentals = [], reservations = [], titles = new Map();
+    const byId = id => document.getElementById(id);
     function addField(grid, label, value) {
         const field = document.createElement("div");
         const key = document.createElement("span"); key.className = "record-label"; key.textContent = label;
         const text = document.createElement("span"); text.className = "record-value"; text.textContent = value ?? "-";
         field.append(key, text); grid.appendChild(field);
     }
-    try {
-        const profile = await BookRent.authReady;
-        if (!profile) {
-            if (!BookRent.token()) { sessionStorage.setItem("authMessage", "Please log in to open your profile."); BookRent.go("/login.html"); }
-            else BookRent.show("message", "Unable to load profile.");
-            return;
-        }
-        const summary = document.getElementById("profile-summary");
-        const summaryGrid = document.createElement("div"); summaryGrid.className = "record-grid";
-        addField(summaryGrid, "Email", profile.email); addField(summaryGrid, "Active rentals", profile.activeRentals);
-        addField(summaryGrid, "Active reservations", profile.activeReservations);
-        if (profile.reviewCount != null) addField(summaryGrid, "Reviews", profile.reviewCount);
-        summary.replaceChildren(summaryGrid);
-        const [rentalsResponse, reservationsResponse, books] = await Promise.all([
-            BookRent.authFetch("/me/rentals"), BookRent.authFetch("/me/reservations"),
-            fetch("/books").then(response => response.ok ? response.json() : []).catch(() => [])
-        ]);
-        if (rentalsResponse.status === 401 || reservationsResponse.status === 401) { BookRent.logout(); return; }
-        if (!rentalsResponse.ok || !reservationsResponse.ok) throw new Error("Unable to load rentals or reservations.");
-        const rentals = await rentalsResponse.json(), reservations = await reservationsResponse.json();
-        const titles = new Map(books.map(book => [book.id, book.title]));
-        const rentalList = document.getElementById("profile-rentals"), reservationList = document.getElementById("profile-reservations");
-        if (!rentals.length) rentalList.textContent = "No rentals.";
-        for (const rental of rentals) {
+    function matches(item, search, status, extra = "") {
+        return (!status || item.status === status) && `${titles.get(item.bookId) || ""} ${item.bookId} ${extra}`.toLowerCase().includes(search.trim().toLowerCase());
+    }
+    function render() {
+        const rentalList = byId("profile-rentals"), reservationList = byId("profile-reservations");
+        rentalList.replaceChildren(); reservationList.replaceChildren();
+        const visibleRentals = rentals.filter(item => matches(item, byId("rental-search").value, byId("rental-status").value, item.bookCopyId));
+        const visibleReservations = reservations.filter(item => matches(item, byId("reservation-search").value, byId("reservation-status").value));
+        if (!visibleRentals.length) rentalList.textContent = "No matching rentals.";
+        for (const rental of visibleRentals) {
             const card = document.createElement("article"); card.className = "record";
             const heading = document.createElement("h3"); heading.textContent = titles.get(rental.bookId) || `Book ${rental.bookId}`;
             const grid = document.createElement("div"); grid.className = "record-grid";
-            addField(grid, "Copy", rental.bookCopyId); addField(grid, "Start date", rental.startDate);
+            addField(grid, "Book ID", rental.bookId); addField(grid, "Copy", rental.bookCopyId); addField(grid, "Start date", rental.startDate);
             addField(grid, "Due date", rental.dueDate); addField(grid, "Pickup", rental.pickupLocation || "-");
             card.append(heading, BookRent.badge(rental.status), grid); rentalList.appendChild(card);
         }
-        if (!reservations.length) reservationList.textContent = "No reservations.";
-        for (const reservation of reservations) {
+        if (!visibleReservations.length) reservationList.textContent = "No matching reservations.";
+        for (const reservation of visibleReservations) {
             const card = document.createElement("article"); card.className = "record";
             const heading = document.createElement("h3"); heading.textContent = titles.get(reservation.bookId) || `Book ${reservation.bookId}`;
             const grid = document.createElement("div"); grid.className = "record-grid";
-            addField(grid, "Queue position", reservation.queuePosition ?? "-");
+            addField(grid, "Book ID", reservation.bookId); addField(grid, "Queue position", reservation.queuePosition ?? "-");
             if (reservation.status === "ready" && reservation.bookCopyId) addField(grid, "Reserved copy", reservation.bookCopyId);
-            card.append(heading, BookRent.badge(reservation.status), grid); reservationList.appendChild(card);
+            card.append(heading, BookRent.badge(reservation.status), grid);
+            if (["waiting", "ready"].includes(reservation.status)) {
+                const button = document.createElement("button"); button.type = "button"; button.className = "button-danger"; button.textContent = "Cancel Reservation";
+                button.addEventListener("click", async () => {
+                    button.disabled = true;
+                    try {
+                        const response = await BookRent.authFetch(`/reservations/${reservation.reservationId}`, { method: "DELETE" });
+                        if (!response.ok) { const data = await response.json(); throw new Error(typeof data.detail === "string" ? data.detail : "Cancellation failed."); }
+                        await refresh(); BookRent.show("message", "Reservation cancelled.");
+                    } catch (error) { BookRent.show("message", error.message || "Cancellation failed."); }
+                    finally { button.disabled = false; }
+                });
+                card.appendChild(button);
+            }
+            reservationList.appendChild(card);
         }
         document.dispatchEvent(new Event("bookrent:page-ready"));
-    } catch (error) { BookRent.show("message", error.message || "Unable to load profile."); }
+    }
+    async function refresh() {
+        const [profileResponse, rentalResponse, reservationResponse, books] = await Promise.all([
+            BookRent.authFetch("/auth/profile"), BookRent.authFetch("/me/rentals"), BookRent.authFetch("/me/reservations"),
+            fetch("/books").then(response => response.ok ? response.json() : []).catch(() => [])
+        ]);
+        if ([profileResponse, rentalResponse, reservationResponse].some(response => response.status === 401)) { BookRent.logout(); return; }
+        if ([profileResponse, rentalResponse, reservationResponse].some(response => !response.ok)) throw new Error("Unable to load profile.");
+        const profile = await profileResponse.json(); rentals = await rentalResponse.json(); reservations = await reservationResponse.json();
+        titles = new Map(books.map(book => [book.id, book.title]));
+        const summary = document.createElement("div"); summary.className = "record-grid";
+        addField(summary, "Email", profile.email); addField(summary, "Active rentals", profile.activeRentals);
+        addField(summary, "Active reservations", profile.activeReservations);
+        if (profile.reviewCount != null) addField(summary, "Reviews", profile.reviewCount);
+        byId("profile-summary").replaceChildren(summary); render();
+    }
+    for (const id of ["rental-search", "rental-status", "reservation-search", "reservation-status"]) byId(id).addEventListener(id.endsWith("status") ? "change" : "input", render);
+    try { await refresh(); } catch (error) { BookRent.show("message", error.message || "Unable to load profile."); }
 })();

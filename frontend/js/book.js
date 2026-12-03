@@ -10,6 +10,7 @@
             const book = await bookResponse.json(), reviewData = await reviewResponse.json();
             details.replaceChildren();
             const category = document.createElement("p"); category.className = "eyebrow"; category.textContent = book.genre;
+            const label = document.createElement("p"); label.className = "eyebrow"; label.textContent = "Book Information";
             const title = document.createElement("h1"); title.textContent = book.title;
             const author = document.createElement("p"); author.className = "lede"; author.textContent = `By ${book.author} · ${book.publicationYear}`;
             const info = document.createElement("div"); info.className = "book-info";
@@ -20,7 +21,7 @@
             const tags = document.createElement("div"); tags.className = "book-tags"; for (const tag of book.tags) tags.appendChild(BookRent.badge(tag));
             const actions = document.createElement("div"); actions.className = "book-actions-panel";
             const heading = document.createElement("h2"); heading.textContent = "Rent or reserve";
-            const label = document.createElement("label"); label.htmlFor = "pickup-location"; label.textContent = "Pickup location (optional)";
+            const pickupLabel = document.createElement("label"); pickupLabel.htmlFor = "pickup-location"; pickupLabel.textContent = "Pickup location (optional)";
             const pickup = document.createElement("input"); pickup.id = "pickup-location"; pickup.maxLength = 200; pickup.placeholder = "e.g. Front Desk";
             const buttons = document.createElement("div"); buttons.className = "action-row book-actions";
             for (const action of ["rent", "reserve"]) {
@@ -29,7 +30,7 @@
                 button.dataset.aiTarget = `catalog-${action}-book-${id}`;
                 button.addEventListener("click", () => BookRent.bookAction(id, action, pickup.value, load)); buttons.appendChild(button);
             }
-            actions.append(heading, label, pickup, buttons); details.append(category, title, author, info, description, tags, actions);
+            actions.append(heading, pickupLabel, pickup, buttons); details.append(label, category, title, author, info, description, tags, actions);
             reviews.replaceChildren();
             if (!reviewData.reviews.length) reviews.textContent = "No reviews yet.";
             for (const review of reviewData.reviews) { const p = document.createElement("p"); p.className = "record"; p.textContent = `User ${review.userId}: ${review.rating}/5 — ${review.comment || ""}`; reviews.appendChild(p); }

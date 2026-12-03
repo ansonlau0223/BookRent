@@ -2,6 +2,7 @@ from collections import Counter
 from uuid import uuid4
 
 from fastapi import HTTPException
+from sqlalchemy import func
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, selectinload
 
@@ -13,8 +14,11 @@ from app.services.reservation_service import lock_book
 
 def resolve_tags(db: Session, names: list[str]):
     tags = []
-    for name in sorted(set(names)):
-        tag = db.query(Tag).filter(Tag.name == name).first()
+    # New names use a canonical form; existing spellings are reused.
+    normalized = sorted({name.strip().lower() for name in names if name.strip()})
+    for name in normalized:
+        tag = (db.query(Tag).filter(func.lower(func.trim(Tag.name)) == name)
+               .order_by(Tag.id).first())
         if tag is None:
             try:
                 with db.begin_nested():
@@ -22,7 +26,6 @@ def resolve_tags(db: Session, names: list[str]):
                     db.add(tag)
                     db.flush()
             except IntegrityError:
-                # A concurrent transaction created this unique tag first.
                 tag = db.query(Tag).filter(Tag.name == name).one()
         tags.append(tag)
     return tags

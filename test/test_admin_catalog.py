@@ -154,3 +154,18 @@ def test_failed_book_creation_rolls_back(client_db, monkeypatch):
     with pytest.raises(RuntimeError, match="tag write failed"):
         admin_catalog_service.create_book(db, AdminBookCreate(**BOOK))
     assert db.query(Book).count() == 0
+
+
+def test_admin_tags_and_case_insensitive_reuse(client_db):
+    client, db, user = client_db
+    db.add(Tag(name="Python"))
+    db.commit()
+    first = client.post("/admin/books", json={**BOOK, "tags": [" python ", "PYTHON", "New Tag"]})
+    assert first.status_code == 201
+    second = client.post("/admin/books", json={**BOOK, "title": "Second", "tags": [" NEW TAG "]})
+    assert second.status_code == 201
+    assert {tag.name for tag in db.query(Tag).all()} == {"Python", "new tag"}
+    assert len(db.get(Book, first.json()["id"]).tags) == 2
+    assert sorted(client.get("/admin/tags").json(), key=str.lower) == ["new tag", "Python"]
+    app.dependency_overrides[get_current_user] = lambda: user
+    assert client.get("/admin/tags").status_code == 403

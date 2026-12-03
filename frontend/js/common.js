@@ -95,5 +95,16 @@
         return element;
     }
     window.BookRent = { badge, token, setToken, go, authFetch, authReady, show, highlight, requireLogin, logout, detailLink, bookAction };
-    document.addEventListener("DOMContentLoaded", setupNav);
+    document.addEventListener("DOMContentLoaded", () => {
+        setupNav();
+        document.querySelectorAll(".password-toggle").forEach(button => {
+            button.addEventListener("click", () => {
+                const field = document.getElementById(button.getAttribute("aria-controls"));
+                const show = field.type === "password";
+                field.type = show ? "text" : "password";
+                button.textContent = show ? "Hide" : "Show";
+                button.setAttribute("aria-label", show ? "Hide password" : "Show password");
+            });
+        });
+    });
 })();
