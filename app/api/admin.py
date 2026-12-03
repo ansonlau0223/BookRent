@@ -152,6 +152,7 @@ def retry_failed_email(
 
     email_job.status = "pending"
     email_job.retry_count = 0
+    email_job.next_attempt_at = None
 
     db.commit()
     db.refresh(email_job)

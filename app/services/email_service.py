@@ -1,4 +1,9 @@
+import logging
+from datetime import datetime, timedelta, timezone
+
 import httpx
+
+from sqlalchemy import or_
 
 from sqlalchemy.orm import Session
 
@@ -7,6 +12,9 @@ from app.models.email_outbox import EmailOutbox
 
 
 MAX_RETRIES = 3
+BASE_RETRY_SECONDS = 30
+
+logger = logging.getLogger(__name__)
 
 
 def send_email_job(
@@ -54,6 +62,7 @@ def send_email_job(
         response.raise_for_status()
 
         email_job.status = "sent"
+        email_job.next_attempt_at = None
 
         db.commit()
 
@@ -62,10 +71,16 @@ def send_email_job(
 
         if email_job.retry_count >= MAX_RETRIES:
             email_job.status = "failed"
+            email_job.next_attempt_at = None
         else:
             email_job.status = "pending"
+            delay = BASE_RETRY_SECONDS * (2 ** (email_job.retry_count - 1))
+            email_job.next_attempt_at = datetime.now(timezone.utc) + timedelta(seconds=delay)
 
         db.commit()
+
+        if email_job.status == "failed":
+            logger.error("Email job %s permanently failed after %s attempts", email_job.id, email_job.retry_count, exc_info=True)
 
         raise
 
@@ -76,8 +91,13 @@ def process_pending_emails(
     pending_jobs = (
         db.query(EmailOutbox)
         .filter(
-            EmailOutbox.status == "pending"
+            EmailOutbox.status == "pending",
+            or_(
+                EmailOutbox.next_attempt_at.is_(None),
+                EmailOutbox.next_attempt_at <= datetime.now(timezone.utc)
+            )
         )
+        .order_by(EmailOutbox.id.asc())
         .all()
     )
 
@@ -88,8 +108,8 @@ def process_pending_emails(
                 email_job
             )
 
-        except Exception as error:
-            print(error)
+        except Exception:
+            logger.exception("Email job %s delivery failed", email_job.id)
 
 def send_admin_alert(
     subject: str,

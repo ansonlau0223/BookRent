@@ -40,3 +40,8 @@ class EmailOutbox(Base):
         DateTime(timezone=True),
         server_default=func.now()
     )
+
+    next_attempt_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True),
+        nullable=True
+    )
