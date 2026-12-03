@@ -3,8 +3,16 @@
 <body><header><nav id="site-nav" aria-label="Main navigation"></nav></header><main>
 <div class="page-heading"><p class="eyebrow">Your next chapter starts here</p><h1>Explore the catalog</h1><p class="lede">Browse the collection, find your next read, and keep track of your rentals in one place.</p></div>
 <p id="message" class="status" role="status" aria-live="polite"></p>
-<section class="search-controls" aria-label="Catalog search and pickup">
-<form id="search-form"><div><label for="search">Search the collection</label><input id="search" type="search" placeholder="Title, author, or keyword"></div><button type="submit">Search</button></form>
-<div><label for="pickup-location">Pickup location <span class="muted">(optional)</span></label><input id="pickup-location" type="text" maxlength="200" placeholder="e.g. Front Desk"></div>
+<section aria-label="Catalog filters">
+<form id="search-form"><div class="filter-grid">
+<label>Search<input id="search" type="search" placeholder="Title, author, or keyword"></label>
+<label>Genre<select id="genre"><option value="">All genres</option></select></label>
+<label>Tags <small>(select multiple)</small><select id="tags" multiple size="4"></select></label>
+<label>Availability<select id="availability"><option value="">All</option><option value="true">Available</option><option value="false">Unavailable</option></select></label>
+<label>Minimum publication year<input id="min-year" type="number" min="1"></label>
+<label>Minimum rating<input id="min-rating" type="number" min="1" max="5" step="0.1"></label>
+<label>Sort<select id="sort"><option value="">Default</option><option value="rating_desc">Highest rated</option><option value="year_desc">Newest publication year</option><option value="year_asc">Oldest publication year</option><option value="title_asc">Title A–Z</option><option value="availability_desc">Most available copies</option></select></label>
+<label>Pickup location (optional)<input id="pickup-location" type="text" maxlength="200" placeholder="e.g. Front Desk"></label>
+</div><div class="action-row"><button type="submit">Apply filters</button><button type="button" class="button-secondary" id="clear-catalog">Clear filters</button></div></form>
 </section><div class="section-heading"><div><p class="eyebrow">Find a book</p><h2>Browse titles</h2></div><button id="refresh-books-button" class="button-secondary" data-ai-target="refresh-books" type="button">Refresh books</button></div>
-<div id="books" class="cards"></div></main></body></html>
+<p id="catalog-count" role="status" aria-live="polite"></p><div id="books" class="cards"></div></main></body></html>

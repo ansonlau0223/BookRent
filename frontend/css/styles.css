@@ -131,3 +131,6 @@ input[type="checkbox"] { width: auto; margin: 0 .4rem 0 0; }
 #tag-list label { display: inline-flex; align-items: center; margin: .3rem .9rem .3rem 0; }
 .admin-list > p { padding: .35rem .45rem; margin: .2rem 0; border-radius: 0; }
 .ai-highlight { box-shadow: none; }
+
+.filter-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr)); gap: .5rem 1rem; align-items: start; }
+.filter-grid label { margin: 0; } .filter-grid input, .filter-grid select { display: block; margin-top: .3rem; }

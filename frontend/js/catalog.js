@@ -1,12 +1,32 @@
 (() => {
     const list = document.getElementById("books");
+    const byId = id => document.getElementById(id);
+    const fields = {search: "search", genre: "genre", available: "availability", minYear: "min-year", minRating: "min-rating", sort: "sort"};
+    let requestNumber = 0;
+    function readUrl() {
+        const params = new URLSearchParams(location.search);
+        for (const [key, id] of Object.entries(fields)) byId(id).value = params.get(key) || "";
+        const selected = params.getAll("tag");
+        for (const option of byId("tags").options) option.selected = selected.includes(option.value);
+    }
+    function filterParams() {
+        const params = new URLSearchParams();
+        for (const [key, id] of Object.entries(fields)) {
+            const value = byId(id).value.trim(); if (value) params.set(key, value);
+        }
+        for (const option of byId("tags").selectedOptions) params.append("tag", option.value);
+        return params;
+    }
     async function loadBooks() {
+        const sequence = ++requestNumber;
         try {
-            const query = document.getElementById("search").value.trim();
-            const response = await fetch(`/books${query ? `?search=${encodeURIComponent(query)}` : ""}`);
+            const query = filterParams().toString();
+            const response = await fetch(`/books${query ? `?${query}` : ""}`);
             if (!response.ok) throw new Error("Could not load books.");
-            const books = await response.json(); list.replaceChildren();
-            if (!books.length) { list.textContent = "No books found."; return; }
+            const books = await response.json();
+            if (sequence !== requestNumber) return;
+            list.replaceChildren(); byId("catalog-count").textContent = `Showing ${books.length} books`;
+            if (!books.length) { list.textContent = "No books match your filters."; document.dispatchEvent(new Event("bookrent:page-ready")); return; }
             for (const book of books) {
                 const card = document.createElement("article"); card.className = "card book-card";
                 const category = document.createElement("p"); category.className = "eyebrow"; category.textContent = book.genre;
@@ -32,8 +52,30 @@
             document.dispatchEvent(new Event("bookrent:page-ready"));
         } catch (error) { BookRent.show("message", error.message || "Could not load books."); }
     }
-    document.getElementById("search-form").addEventListener("submit", event => { event.preventDefault(); loadBooks(); });
-    document.getElementById("refresh-books-button").addEventListener("click", loadBooks);
+    async function init() {
+        try {
+            const response = await fetch("/books");
+            if (!response.ok) throw new Error("Could not load filter options.");
+            const books = await response.json();
+            for (const genre of [...new Set(books.map(book => book.genre).filter(Boolean))].sort()) {
+                const option = document.createElement("option"); option.value = genre; option.textContent = genre; byId("genre").appendChild(option);
+            }
+            for (const tag of [...new Set(books.flatMap(book => book.tags || []))].sort()) {
+                const option = document.createElement("option"); option.value = tag; option.textContent = tag; byId("tags").appendChild(option);
+            }
+            readUrl(); await loadBooks();
+        } catch (error) { BookRent.show("message", error.message || "Could not load books."); }
+    }
+    byId("search-form").addEventListener("submit", event => {
+        event.preventDefault(); const query = filterParams().toString();
+        history.pushState(null, "", location.pathname + (query ? `?${query}` : "")); loadBooks();
+    });
+    byId("clear-catalog").addEventListener("click", () => {
+        const pickup = byId("pickup-location").value; byId("search-form").reset(); byId("pickup-location").value = pickup;
+        history.pushState(null, "", location.pathname); loadBooks();
+    });
+    byId("refresh-books-button").addEventListener("click", loadBooks);
     document.addEventListener("bookrent:refresh-catalog", loadBooks);
-    loadBooks();
+    window.addEventListener("popstate", () => { readUrl(); loadBooks(); });
+    init();
 })();
