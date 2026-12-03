@@ -90,3 +90,49 @@ def process_pending_emails(
 
         except Exception as error:
             print(error)
+
+def send_admin_alert(
+    subject: str,
+    body: str
+):
+    if (
+        settings.brevo_api_key is None
+        or settings.brevo_sender_email is None
+    ):
+        return
+
+    try:
+        response = httpx.post(
+            "https://api.brevo.com/v3/smtp/email",
+            headers={
+                "api-key":
+                    settings.brevo_api_key,
+                "Content-Type":
+                    "application/json"
+            },
+            json={
+                "sender": {
+                    "email":
+                        settings.brevo_sender_email,
+                    "name":
+                        settings.brevo_sender_name
+                },
+                "to": [
+                    {
+                        "email":
+                            settings.admin_email
+                    }
+                ],
+                "subject": subject,
+                "textContent": body
+            },
+            timeout=10.0
+        )
+
+        response.raise_for_status()
+
+    except Exception as error:
+        print(
+            "Admin alert email failed:",
+            error
+        )

@@ -11,6 +11,7 @@ from fastapi.responses import JSONResponse
 from fastapi import Request
 from app.db.session import SessionLocal
 from app.workers.email_worker import email_worker
+from app.services.email_service import send_admin_alert
 from app.api import auth, books, rentals, reservations, ai, admin
 
 logging.basicConfig(
@@ -95,6 +96,18 @@ async def global_exception_handler(
     logger.exception(
         "unhandled_error "
         f"correlation_id={correlation_id}"
+    )
+
+    await asyncio.to_thread(
+        send_admin_alert,
+        "BookRent server error",
+        (
+            "An unexpected server error occurred.\n\n"
+            f"Correlation ID: {correlation_id}\n"
+            f"Method: {request.method}\n"
+            f"Path: {request.url.path}\n"
+            f"Error: {type(exc).__name__}: {exc}"
+        )
     )
 
     return JSONResponse(

@@ -1,6 +1,11 @@
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
+from datetime import date
 
+from app.models.book import Book, BookCopy
+from app.models.user import User
+from app.models.rental import Rental
+from app.models.reservation import Reservation
 from app.db.session import get_db
 from app.models.email_outbox import EmailOutbox
 from app.api.dependencies import require_admin
@@ -18,11 +23,75 @@ router = APIRouter(
 def admin_dashboard(
     current_admin: User = Depends(
         require_admin
-    )
+    ),
+    db: Session = Depends(get_db)
 ):
+    total_books = (
+        db.query(Book).count()
+    )
+
+    total_users = (
+        db.query(User)
+        .filter(
+            User.role == "user"
+        )
+        .count()
+    )
+
+    active_rentals = (
+        db.query(Rental)
+        .filter(
+            Rental.status == "active"
+        )
+        .count()
+    )
+
+    overdue_rentals = (
+        db.query(Rental)
+        .filter(
+            Rental.status == "active",
+            Rental.due_date < date.today()
+        )
+        .count()
+    )
+
+    waiting_reservations = (
+        db.query(Reservation)
+        .filter(
+            Reservation.status == "waiting"
+        )
+        .count()
+    )
+
+    failed_emails = (
+        db.query(EmailOutbox)
+        .filter(
+            EmailOutbox.status == "failed"
+        )
+        .count()
+    )
+
     return {
-        "message": "Admin access granted",
-        "adminEmail": current_admin.email
+        "adminEmail":
+            current_admin.email,
+
+        "totalBooks":
+            total_books,
+
+        "totalUsers":
+            total_users,
+
+        "activeRentals":
+            active_rentals,
+
+        "overdueRentals":
+            overdue_rentals,
+
+        "waitingReservations":
+            waiting_reservations,
+
+        "failedEmails":
+            failed_emails
     }
 
 @router.get("/failed-emails")
@@ -106,4 +175,229 @@ def retry_failed_email(
         "id": email_job.id,
         "status": email_job.status,
         "retryCount": email_job.retry_count
+    }
+
+@router.get("/rentals/active")
+def get_active_rentals(
+    current_admin: User = Depends(
+        require_admin
+    ),
+    db: Session = Depends(get_db)
+):
+    rentals = (
+        db.query(Rental)
+        .filter(
+            Rental.status == "active"
+        )
+        .order_by(
+            Rental.due_date.asc()
+        )
+        .all()
+    )
+
+    return [
+        {
+            "id": rental.id,
+            "userId": rental.user_id,
+            "bookId": rental.book_id,
+            "bookCopyId": rental.book_copy_id,
+            "startDate": rental.start_date,
+            "dueDate": rental.due_date,
+            "status": rental.status
+        }
+        for rental in rentals
+    ]
+
+
+@router.get("/rentals/overdue")
+def get_overdue_rentals(
+    current_admin: User = Depends(
+        require_admin
+    ),
+    db: Session = Depends(get_db)
+):
+    rentals = (
+        db.query(Rental)
+        .filter(
+            Rental.status == "active",
+            Rental.due_date < date.today()
+        )
+        .order_by(
+            Rental.due_date.asc()
+        )
+        .all()
+    )
+
+    return [
+        {
+            "id": rental.id,
+            "userId": rental.user_id,
+            "bookId": rental.book_id,
+            "bookCopyId": rental.book_copy_id,
+            "startDate": rental.start_date,
+            "dueDate": rental.due_date,
+            "status": rental.status
+        }
+        for rental in rentals
+    ]
+
+@router.post(
+    "/rentals/{rental_id}/cancel"
+)
+def admin_cancel_rental(
+    rental_id: int,
+    current_admin: User = Depends(
+        require_admin
+    ),
+    db: Session = Depends(get_db)
+):
+    rental = (
+        db.query(Rental)
+        .filter(
+            Rental.id == rental_id
+        )
+        .first()
+    )
+
+    if rental is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Rental not found"
+        )
+
+    if rental.status != "active":
+        raise HTTPException(
+            status_code=409,
+            detail="Rental is not active"
+        )
+
+    user = (
+        db.query(User)
+        .filter(
+            User.id == rental.user_id
+        )
+        .first()
+    )
+
+    book = (
+        db.query(Book)
+        .filter(
+            Book.id == rental.book_id
+        )
+        .first()
+    )
+
+    copy = (
+        db.query(BookCopy)
+        .filter(
+            BookCopy.id
+            == rental.book_copy_id
+        )
+        .first()
+    )
+
+    rental.status = "cancelled_by_admin"
+
+    if copy is not None:
+        copy.status = "available"
+
+    email_job = EmailOutbox(
+        recipient=user.email,
+        subject="BookRent rental cancelled",
+        body=(
+            f"Your rental for {book.title} "
+            "was cancelled by the BookRent administrator. "
+            f"Rental ID: {rental.id}."
+        ),
+        status="pending",
+        retry_count=0
+    )
+
+    db.add(email_job)
+    db.commit()
+
+    return {
+        "rentalId": rental.id,
+        "status": rental.status,
+        "bookCopyStatus":
+            copy.status if copy else None,
+        "notification":
+            "Email notification queued"
+    }
+
+@router.post(
+    "/reservations/{reservation_id}/cancel"
+)
+def admin_cancel_reservation(
+    reservation_id: int,
+    current_admin: User = Depends(
+        require_admin
+    ),
+    db: Session = Depends(get_db)
+):
+    reservation = (
+        db.query(Reservation)
+        .filter(
+            Reservation.id
+            == reservation_id
+        )
+        .first()
+    )
+
+    if reservation is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Reservation not found"
+        )
+
+    if reservation.status != "waiting":
+        raise HTTPException(
+            status_code=409,
+            detail="Reservation is not waiting"
+        )
+
+    user = (
+        db.query(User)
+        .filter(
+            User.id
+            == reservation.user_id
+        )
+        .first()
+    )
+
+    book = (
+        db.query(Book)
+        .filter(
+            Book.id
+            == reservation.book_id
+        )
+        .first()
+    )
+
+    reservation.status = (
+        "cancelled_by_admin"
+    )
+
+    email_job = EmailOutbox(
+        recipient=user.email,
+        subject="BookRent reservation cancelled",
+        body=(
+            f"Your reservation for {book.title} "
+            "was cancelled by the BookRent administrator. "
+            f"Reservation ID: {reservation.id}."
+        ),
+        status="pending",
+        retry_count=0
+    )
+
+    db.add(email_job)
+    db.commit()
+
+    return {
+        "reservationId":
+            reservation.id,
+        "status":
+            reservation.status,
+        "notification":
+            "Email notification queued"
     }
