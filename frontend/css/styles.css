@@ -140,3 +140,24 @@ input[type="checkbox"] { width: auto; margin: 0 .4rem 0 0; }
 .tag-chip[aria-pressed="true"], .tag-chip.selected { background: #244132; color: #fff; }
 #tag-list label:has(input:checked) { background: #244132; color: #fff; }
 #tag-list label { border: 1px solid #617568; border-radius: 1rem; padding: .3rem .65rem; }
+
+/* Floating catalog tag filter */
+.tag-picker { position: relative; min-width: 0; }
+.tag-picker-label { display: block; margin-bottom: .3rem; font-weight: 600; }
+#tag-toggle { width: 100%; text-align: left; }
+.tag-panel { position: absolute; z-index: 10; left: 0; top: calc(100% + .4rem); width: min(390px, calc(100vw - 2rem)); max-height: min(70vh, 480px); overflow-y: auto; box-sizing: border-box; padding: 1rem; border: 1px solid var(--line); border-radius: 7px; background: #fff; box-shadow: 0 8px 24px #173c3430; }
+.tag-panel fieldset { margin: 0; padding: 0; border: 0; }
+.tag-panel legend { font-weight: 700; margin-bottom: .4rem; }
+.tag-mode-options { display: flex; gap: .35rem; }
+.tag-mode-options label { flex: 1; cursor: pointer; }
+.tag-mode-options input, #tag-list input { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); }
+.tag-mode-options span { display: block; text-align: center; padding: .4rem; border: 1px solid #617568; border-radius: 4px; }
+.tag-mode-options input:checked + span { background: #244132; color: #fff; }
+.tag-mode-options input:focus-visible + span, #tag-list label:has(input:focus-visible) { outline: 3px solid #bd8720; outline-offset: 2px; }
+.tag-panel .tag-help { font-size: .85rem; margin: .45rem 0; }
+.tag-panel > label { display: block; margin-top: .6rem; }
+.tag-panel .tag-options { max-height: 220px; overflow-y: auto; }
+.tag-panel-actions { display: flex; justify-content: space-between; align-items: center; gap: .5rem; margin-top: .8rem; }
+.tag-panel-actions #tag-done { margin-left: auto; }
+#tag-list label { cursor: pointer; }
+@media (max-width: 580px) { .tag-panel { position: fixed; top: 12vh; left: 1rem; right: 1rem; width: auto; max-height: 76vh; } }

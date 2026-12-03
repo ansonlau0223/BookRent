@@ -90,13 +90,35 @@
             button.addEventListener("click", () => { selectedTags.delete(tag); renderTags(); applyFilters(); }); summary.appendChild(button);
         }
         byId("clear-tags").hidden = !selectedTags.size;
+        byId("tag-toggle").textContent = selectedTags.size ? `${selectedTags.size} selected ▾` : "Choose tags ▾";
+        byId("tag-mode-help").textContent = document.querySelector('input[name="tag-mode"]:checked').value === "any" ? "Book may contain any selected tag." : "Book must contain every selected tag.";
     }
+    function setTagPanel(open, restoreFocus = false) {
+        byId("tag-panel").hidden = !open;
+        byId("tag-toggle").setAttribute("aria-expanded", String(open));
+        if (open) byId("tag-search").focus();
+        else if (restoreFocus) byId("tag-toggle").focus();
+    }
+    byId("tag-toggle").addEventListener("click", () => setTagPanel(byId("tag-panel").hidden));
+    byId("tag-done").addEventListener("click", () => setTagPanel(false, true));
+    document.addEventListener("click", event => {
+        if (!byId("tag-panel").contains(event.target) && !byId("tag-toggle").contains(event.target)) setTagPanel(false);
+    });
+    document.addEventListener("keydown", event => {
+        if (event.key === "Escape" && !byId("tag-panel").hidden) { event.preventDefault(); setTagPanel(false, true); }
+    });
+    byId("tag-search").addEventListener("keydown", event => { if (event.key === "Enter") event.preventDefault(); });
+    byId("tag-search").addEventListener("input", event => {
+        const query = event.target.value.trim().toLowerCase(); let count = 0;
+        for (const button of byId("tag-options").children) { button.hidden = !button.dataset.tag.toLowerCase().includes(query); if (!button.hidden) count++; }
+        byId("tag-empty").hidden = count > 0;
+    });
     function applyFilters() {
         pager.reset(); const query = filterParams().toString(); history.pushState(null, "", location.pathname + (query ? `?${query}` : "")); loadBooks();
     }
     byId("search-form").addEventListener("submit", event => { event.preventDefault(); applyFilters(); });
     byId("clear-tags").addEventListener("click", () => { selectedTags.clear(); renderTags(); applyFilters(); });
-    document.querySelectorAll('input[name="tag-mode"]').forEach(input => input.addEventListener("change", applyFilters));
+    document.querySelectorAll('input[name="tag-mode"]').forEach(input => input.addEventListener("change", () => { renderTags(); applyFilters(); }));
     byId("clear-catalog").addEventListener("click", () => {
         const pickup = byId("pickup-location").value; byId("search-form").reset(); byId("pickup-location").value = pickup;
         selectedTags.clear(); renderTags(); applyFilters();
