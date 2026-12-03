@@ -38,6 +38,10 @@
         const visibleReservations = reservations.filter(item => matches(item, byId("reservation-search").value, byId("reservation-status").value));
         const reservationSort = byId("reservation-sort").value;
         visibleReservations.sort((a, b) => {
+            if (reservationSort === "newest" || reservationSort === "oldest") {
+                if (!a.createdAt || !b.createdAt) return a.createdAt ? -1 : b.createdAt ? 1 : 0;
+                return (reservationSort === "newest" ? -1 : 1) * (Date.parse(a.createdAt) - Date.parse(b.createdAt));
+            }
             if (reservationSort === "title") return compareText(title(a), title(b));
             if (reservationSort === "title-desc") return compareText(title(b), title(a));
             if (reservationSort === "status") return compareText(a.status, b.status);

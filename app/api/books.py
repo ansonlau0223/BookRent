@@ -1,4 +1,5 @@
 from fastapi import APIRouter, Depends, HTTPException, Query
+from typing import Literal
 from sqlalchemy.orm import Session
 
 from app.db.session import get_db
@@ -30,6 +31,7 @@ router = APIRouter(
 def list_books(
     genre: str | None = None,
     tag: list[str] | None = Query(default=None),
+    tagMode: Literal["all", "any"] = "all",
     available: bool | None = None,
     minYear: int | None = None,
     minRating: float | None = None,
@@ -41,6 +43,7 @@ def list_books(
         db,
         genre=genre,
         tags=tag,
+        tag_mode=tagMode,
         available=available,
         min_year=minYear,
         min_rating=minRating,

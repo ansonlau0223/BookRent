@@ -73,7 +73,7 @@
             const sort = value(`${id}-sort`);
             const keys = {"id-asc": ["id", 1], "id-desc": ["id", -1], "title-asc": ["title", 1], "title-desc": ["title", -1], author: ["author", 1], "year-desc": ["year", -1], "year-asc": ["year", 1], "copies-desc": ["copies", -1], "available-desc": ["available", -1], user: ["user", 1], book: ["book", 1], "start-desc": ["start", -1], "start-asc": ["start", 1], "due-asc": ["due", 1], "due-desc": ["due", -1], copy: ["copy", 1], status: ["status", 1], "email-asc": ["email", 1], "email-desc": ["email", -1], role: ["role", 1], "rentals-desc": ["rentals", -1], "rentals-asc": ["rentals", 1], "reservations-desc": ["reservations", -1], "reservations-asc": ["reservations", 1], "created-desc": ["created", -1], "created-asc": ["created", 1], recipient: ["recipient", 1], subject: ["subject", 1], "retry-desc": ["retry", -1], "retry-asc": ["retry", 1]};
             const [key, direction] = keys[sort] || ["id", 1], numeric = ["id", "year", "copies", "available", "rentals", "reservations", "retry"].includes(key);
-            matches.sort((a, b) => direction * (numeric ? Number(a.dataset[key] || 0) - Number(b.dataset[key] || 0) : (a.dataset[key] || "").localeCompare(b.dataset[key] || "", undefined, {sensitivity: "base"})));
+            matches.sort((a, b) => key === "created" && (!a.dataset.created || !b.dataset.created) ? (a.dataset.created ? -1 : b.dataset.created ? 1 : 0) : direction * (numeric ? Number(a.dataset[key] || 0) - Number(b.dataset[key] || 0) : (a.dataset[key] || "").localeCompare(b.dataset[key] || "", undefined, {sensitivity: "base"})));
             const body = document.querySelector(`#${id} tbody`); for (const row of matches) body.appendChild(row);
             for (const row of pagers[id].slice(matches)) row.hidden = false;
             document.getElementById(`count-${id}`).textContent = `Matching ${matches.length} of ${rows.length}`;
@@ -152,7 +152,7 @@
             for (const reservation of reservations) {
                 const user = `${reservation.userId} ${userEmails.get(reservation.userId) || ""}`, book = `${reservation.bookId} ${bookNames.get(reservation.bookId) || ""}`;
                 const copy = reservation.bookCopyId || "-";
-                const row = addRow(body, [reservation.id, user, book, reservation.status, copy, ""], { id: reservation.id, user, book, search: `${reservation.id} ${user} ${book} ${reservation.status} ${copy}`.toLowerCase(), status: reservation.status });
+                const row = addRow(body, [reservation.id, user, book, reservation.status, copy, ""], { id: reservation.id, created: reservation.createdAt || "", user, book, search: `${reservation.id} ${user} ${book} ${reservation.status} ${copy}`.toLowerCase(), status: reservation.status });
                 if (["waiting", "ready"].includes(reservation.status)) addButton(row.lastElementChild, "Cancel", () => performAction(`/admin/reservations/${reservation.id}/cancel`, "Reservation cancelled.", async () => Promise.all([loadDashboard(), loadReservations(), loadUsers()])));
             }
             filterList("reservations");
@@ -164,10 +164,17 @@
             filterList("users");
         }
 
+        function formatDateTime(value) {
+            if (!value) return "-";
+            const date = new Date(value);
+            if (Number.isNaN(date.getTime())) return value;
+            return date.toLocaleString(undefined, { year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" });
+        }
+
         async function loadFailedEmails() {
             const jobs = await request("/admin/failed-emails"), body = makeTable(document.getElementById("failed-emails"), ["ID", "Recipient", "Subject", "Retry count", "Created", "Next attempt", "Actions"]);
             for (const job of jobs) {
-                const row = addRow(body, [job.id, job.recipient, job.subject, job.retryCount, job.createdAt || "-", job.nextAttemptAt || "-", ""], { id: job.id, created: job.createdAt || "", search: "", recipient: job.recipient.toLowerCase(), subject: job.subject.toLowerCase(), retry: String(job.retryCount) });
+                const row = addRow(body, [job.id, job.recipient, job.subject, job.retryCount, formatDateTime(job.createdAt), formatDateTime(job.nextAttemptAt), ""], { id: job.id, created: job.createdAt || "", search: "", recipient: job.recipient.toLowerCase(), subject: job.subject.toLowerCase(), retry: String(job.retryCount) });
                 addButton(row.lastElementChild, "Retry", () => performAction(`/admin/failed-emails/${job.id}/retry`, "Email retry completed.", async () => Promise.all([loadDashboard(), loadFailedEmails()])));
                 addButton(row.lastElementChild, "Mark as Manually Sent", () => performAction(`/admin/failed-emails/${job.id}/mark-manually-sent`, "Email marked as manually sent.", async () => Promise.all([loadDashboard(), loadFailedEmails()])));
             }

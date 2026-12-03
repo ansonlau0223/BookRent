@@ -4,7 +4,7 @@ from app.models.book import Book, BookCopy
 from app.models.review import Review
 
 
-from sqlalchemy import func
+from sqlalchemy import func, or_
 
 
 def get_all_books(
@@ -15,7 +15,8 @@ def get_all_books(
     min_year: int | None = None,
     min_rating: float | None = None,
     search: str | None = None,
-    sort: str | None = None
+    sort: str | None = None,
+    tag_mode: str = "all"
 ):
     copy_counts = (
         db.query(
@@ -90,12 +91,11 @@ def get_all_books(
         )
 
     if tags:
-        for tag in tags:
-            query = query.filter(
-                Book.tags.any(
-                    name=tag
-                )
-            )
+        if tag_mode == "any":
+            query = query.filter(or_(*(Book.tags.any(name=tag) for tag in tags)))
+        else:
+            for tag in tags:
+                query = query.filter(Book.tags.any(name=tag))
 
     books = query.all()
     
@@ -184,6 +184,9 @@ def get_all_books(
         result.sort(
             key=lambda book: book["title"].lower()
         )
+
+    elif sort == "title_desc":
+        result.sort(key=lambda book: book["title"].lower(), reverse=True)
 
     elif sort == "availability_desc":
         result.sort(

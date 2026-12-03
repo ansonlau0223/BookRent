@@ -191,7 +191,10 @@ def get_user_reservations(
                 queue_position,
 
             "bookCopyId":
-                reservation.book_copy_id
+                reservation.book_copy_id,
+
+            "createdAt":
+                reservation.created_at
         })
 
     return result

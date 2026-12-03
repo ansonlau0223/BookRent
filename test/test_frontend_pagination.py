@@ -23,6 +23,8 @@ assert.strictEqual(controls[0].textContent, "Showing 1–30 of 84");
 controls[3].listeners.click();
 assert.deepStrictEqual(Array.from(pager.slice(items)), items.slice(30, 60));
 assert.strictEqual(controls[0].textContent, "Showing 31–60 of 84");
+pager.showIndex(39); assert.deepStrictEqual(Array.from(pager.slice(items)), items.slice(30, 60));
+assert.strictEqual(controls[2].textContent, "Page 2 of 3");
 pager.reset(); assert.deepStrictEqual(Array.from(pager.slice(items.filter(x => x > 50))), items.slice(50, 80));
 assert.strictEqual(controls[0].textContent, "Showing 1–30 of 34");
 '''

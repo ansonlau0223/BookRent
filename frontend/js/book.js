@@ -18,7 +18,7 @@
             const rating = document.createElement("span"); rating.className = "book-meta"; rating.textContent = `Rating: ${reviewData.averageRating ?? "No ratings"} (${reviewData.reviewCount} reviews)`;
             info.append(available, rating);
             const description = document.createElement("p"); description.className = "book-description"; description.textContent = book.description;
-            const tags = document.createElement("div"); tags.className = "book-tags"; for (const tag of book.tags) tags.appendChild(BookRent.badge(tag));
+            const tags = document.createElement("div"); tags.className = "book-tags"; for (const tag of book.tags) { const link = document.createElement("a"); link.className = "tag-chip"; link.textContent = tag; link.href = `/?tag=${encodeURIComponent(tag)}`; tags.appendChild(link); }
             const actions = document.createElement("div"); actions.className = "book-actions-panel";
             const heading = document.createElement("h2"); heading.textContent = "Rent or reserve";
             const pickupLabel = document.createElement("label"); pickupLabel.htmlFor = "pickup-location"; pickupLabel.textContent = "Pickup location (optional)";

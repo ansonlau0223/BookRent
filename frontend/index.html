@@ -7,11 +7,11 @@
 <form id="search-form"><div class="filter-grid">
 <label>Search<input id="search" type="search" placeholder="Title, author, or keyword"></label>
 <label>Genre<select id="genre"><option value="">All genres</option></select></label>
-<label>Tags <small>(select multiple)</small><select id="tags" multiple size="4"></select></label>
+<div><span>Tags</span><details id="tag-picker"><summary>Choose tags</summary><fieldset><legend>Match tags</legend><label><input type="radio" name="tag-mode" value="all" checked> Match ALL selected tags</label><label><input type="radio" name="tag-mode" value="any"> Match ANY selected tag</label></fieldset><div id="tag-options" class="tag-options"></div></details><div id="selected-tags" class="tag-options" aria-label="Selected tags"></div><button id="clear-tags" class="button-secondary" type="button" hidden>Clear tags</button></div>
 <label>Availability<select id="availability"><option value="">All</option><option value="true">Available</option><option value="false">Unavailable</option></select></label>
 <label>Minimum publication year<input id="min-year" type="number" min="1"></label>
 <label>Minimum rating<input id="min-rating" type="number" min="1" max="5" step="0.1"></label>
-<label>Sort<select id="sort"><option value="">Default</option><option value="rating_desc">Highest rated</option><option value="year_desc">Newest publication year</option><option value="year_asc">Oldest publication year</option><option value="title_asc">Title A–Z</option><option value="availability_desc">Most available copies</option></select></label>
+<label>Sort<select id="sort"><option value="">Default</option><option value="rating_desc">Highest rated</option><option value="year_desc">Newest publication year</option><option value="year_asc">Oldest publication year</option><option value="title_asc">Title A–Z</option><option value="title_desc">Title Z–A</option><option value="availability_desc">Most available copies</option></select></label>
 <label>Pickup location (optional)<input id="pickup-location" type="text" maxlength="200" placeholder="e.g. Front Desk"></label>
 </div><div class="action-row"><button type="submit">Apply filters</button><button type="button" class="button-secondary" id="clear-catalog">Clear filters</button></div></form>
 </section><div class="section-heading"><div><p class="eyebrow">Find a book</p><h2>Browse titles</h2></div><button id="refresh-books-button" class="button-secondary" data-ai-target="refresh-books" type="button">Refresh books</button></div>

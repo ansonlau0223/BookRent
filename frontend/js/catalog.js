@@ -3,19 +3,22 @@
     const byId = id => document.getElementById(id);
     const fields = {search: "search", genre: "genre", available: "availability", minYear: "min-year", minRating: "min-rating", sort: "sort"};
     let requestNumber = 0;
+    const selectedTags = new Set();
     const pager = BookRent.createPager(list, loadBooks);
     function readUrl() {
         const params = new URLSearchParams(location.search);
         for (const [key, id] of Object.entries(fields)) byId(id).value = params.get(key) || "";
-        const selected = params.getAll("tag");
-        for (const option of byId("tags").options) option.selected = selected.includes(option.value);
+        selectedTags.clear(); for (const tag of params.getAll("tag")) selectedTags.add(tag);
+        document.querySelector(`input[name="tag-mode"][value="${params.get("tagMode") === "any" ? "any" : "all"}"]`).checked = true;
+        renderTags();
     }
     function filterParams() {
         const params = new URLSearchParams();
         for (const [key, id] of Object.entries(fields)) {
             const value = byId(id).value.trim(); if (value) params.set(key, value);
         }
-        for (const option of byId("tags").selectedOptions) params.append("tag", option.value);
+        for (const tag of selectedTags) params.append("tag", tag);
+        if (selectedTags.size && document.querySelector('input[name="tag-mode"]:checked').value === "any") params.set("tagMode", "any");
         return params;
     }
     async function loadBooks() {
@@ -26,6 +29,13 @@
             if (!response.ok) throw new Error("Could not load books.");
             const books = await response.json();
             if (sequence !== requestNumber) return;
+            const target = sessionStorage.getItem("aiTarget");
+            const targetMatch = target && /^catalog-(?:rent|reserve)-book-(\d+)$/.exec(target);
+            if (targetMatch) {
+                const index = books.findIndex(book => String(book.id) === targetMatch[1]);
+                if (index >= 0) pager.showIndex(index);
+                else { sessionStorage.removeItem("aiTarget"); BookRent.show("message", "The requested book is not in the current catalog results. Clear filters to find it."); }
+            }
             list.replaceChildren(); byId("catalog-count").textContent = `Showing ${books.length} books`;
             if (!books.length) { pager.slice(books); list.textContent = "No books match your filters."; document.dispatchEvent(new Event("bookrent:page-ready")); return; }
             for (const book of pager.slice(books)) {
@@ -37,7 +47,10 @@
                 const availability = BookRent.badge(book.availableCopies > 0 ? "available" : "unavailable");
                 availability.textContent = book.availableCopies > 0 ? `${book.availableCopies} available` : "Unavailable";
                 const tags = document.createElement("div"); tags.className = "book-tags";
-                for (const tag of book.tags || []) tags.appendChild(BookRent.badge(tag));
+                for (const tag of book.tags || []) {
+                    const button = document.createElement("button"); button.type = "button"; button.className = "tag-chip"; button.textContent = tag;
+                    button.addEventListener("click", () => { selectedTags.add(tag); renderTags(); applyFilters(); }); tags.appendChild(button);
+                }
                 const actions = document.createElement("div"); actions.className = "action-row book-actions";
                 const detail = document.createElement("a"); detail.className = "button-link button-secondary"; detail.href = `/book.html?id=${encodeURIComponent(book.id)}`; detail.textContent = "View details";
                 actions.appendChild(detail);
@@ -62,21 +75,35 @@
                 const option = document.createElement("option"); option.value = genre; option.textContent = genre; byId("genre").appendChild(option);
             }
             for (const tag of [...new Set(books.flatMap(book => book.tags || []))].sort()) {
-                const option = document.createElement("option"); option.value = tag; option.textContent = tag; byId("tags").appendChild(option);
+                const button = document.createElement("button"); button.type = "button"; button.className = "tag-chip"; button.textContent = tag; button.dataset.tag = tag;
+                button.addEventListener("click", () => { selectedTags.has(tag) ? selectedTags.delete(tag) : selectedTags.add(tag); renderTags(); applyFilters(); });
+                byId("tag-options").appendChild(button);
             }
             readUrl(); await loadBooks();
         } catch (error) { BookRent.show("message", error.message || "Could not load books."); }
     }
-    byId("search-form").addEventListener("submit", event => {
-        event.preventDefault(); pager.reset(); const query = filterParams().toString();
-        history.pushState(null, "", location.pathname + (query ? `?${query}` : "")); loadBooks();
-    });
+    function renderTags() {
+        for (const button of byId("tag-options").children) button.setAttribute("aria-pressed", String(selectedTags.has(button.dataset.tag)));
+        const summary = byId("selected-tags"); summary.replaceChildren();
+        for (const tag of selectedTags) {
+            const button = document.createElement("button"); button.type = "button"; button.className = "tag-chip selected"; button.textContent = `${tag} ×`; button.setAttribute("aria-label", `Remove tag ${tag}`);
+            button.addEventListener("click", () => { selectedTags.delete(tag); renderTags(); applyFilters(); }); summary.appendChild(button);
+        }
+        byId("clear-tags").hidden = !selectedTags.size;
+    }
+    function applyFilters() {
+        pager.reset(); const query = filterParams().toString(); history.pushState(null, "", location.pathname + (query ? `?${query}` : "")); loadBooks();
+    }
+    byId("search-form").addEventListener("submit", event => { event.preventDefault(); applyFilters(); });
+    byId("clear-tags").addEventListener("click", () => { selectedTags.clear(); renderTags(); applyFilters(); });
+    document.querySelectorAll('input[name="tag-mode"]').forEach(input => input.addEventListener("change", applyFilters));
     byId("clear-catalog").addEventListener("click", () => {
-        pager.reset(); const pickup = byId("pickup-location").value; byId("search-form").reset(); byId("pickup-location").value = pickup;
-        history.pushState(null, "", location.pathname); loadBooks();
+        const pickup = byId("pickup-location").value; byId("search-form").reset(); byId("pickup-location").value = pickup;
+        selectedTags.clear(); renderTags(); applyFilters();
     });
     byId("refresh-books-button").addEventListener("click", loadBooks);
     document.addEventListener("bookrent:refresh-catalog", loadBooks);
+    document.addEventListener("bookrent:reveal-target", loadBooks);
     window.addEventListener("popstate", () => { pager.reset(); readUrl(); loadBooks(); });
     init();
 })();

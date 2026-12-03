@@ -62,7 +62,10 @@
                 setOpen(true); save(); BookRent.go(destination.pathname + destination.search); return;
             }
         }
-        if (target && !BookRent.highlight(target)) sessionStorage.setItem("aiTarget", target);
+        if (target && !BookRent.highlight(target)) {
+            sessionStorage.setItem("aiTarget", target);
+            if (/^catalog-(?:rent|reserve)-book-\d+$/.test(target) && (window.location.pathname === "/" || window.location.pathname === "/index.html")) document.dispatchEvent(new Event("bookrent:reveal-target"));
+        }
     }
     async function send(event) {
         event.preventDefault(); const message = input.value.trim(); if (!message) return;

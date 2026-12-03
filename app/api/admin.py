@@ -337,7 +337,10 @@ def get_all_reservations(
                 reservation.book_id,
 
             "status":
-                reservation.status
+                reservation.status,
+
+            "createdAt":
+                reservation.created_at
         }
         for reservation in reservations
     ]

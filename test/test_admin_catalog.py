@@ -237,3 +237,34 @@ def test_admin_catalog_can_include_retired_copies(client_db):
     assert included["totalCopies"] == 0
     app.dependency_overrides[get_current_user] = lambda: user
     assert client.get("/admin/books", params={"includeRetired": "true"}).status_code == 403
+
+
+def test_multiple_tag_modes_preserve_default_and_combine_filters(client_db):
+    client, db, _ = client_db
+    for title, tags in [("Both", ["python", "beginner"]), ("One", ["python"]), ("Other", ["beginner"])]:
+        response = client.post("/admin/books", json={**BOOK, "title": title, "tags": tags})
+        assert response.status_code == 201
+        if title != "Other":
+            assert client.post(f"/admin/books/{response.json()['id']}/copies").status_code == 201
+    def titles(params):
+        response = client.get("/books", params=params)
+        assert response.status_code == 200
+        return {item["title"] for item in response.json()}
+    tags = [("tag", "python"), ("tag", "beginner")]
+    assert titles(tags) == titles(tags + [("tagMode", "all")]) == {"Both"}
+    assert titles(tags + [("tagMode", "any")]) == {"Both", "One", "Other"}
+    assert titles(tags + [("tagMode", "any"), ("genre", "Computing"), ("available", "true")]) == {"Both", "One"}
+    assert client.get("/books", params={"tagMode": "invalid"}).status_code == 400
+    assert [item["title"] for item in client.get("/books", params={"sort": "title_desc"}).json()] == ["Other", "One", "Both"]
+
+
+
+def test_reservation_creation_time_in_user_and_admin_responses(client_db):
+    client, db, _ = client_db
+    book_id = client.post("/admin/books", json=BOOK).json()["id"]
+    db.add(Reservation(user_id=1, book_id=book_id, status="waiting"))
+    db.commit()
+    user_row = client.get("/me/reservations").json()[0]
+    admin_row = client.get("/admin/reservations").json()[0]
+    assert user_row["createdAt"] is not None
+    assert user_row["createdAt"] == admin_row["createdAt"]

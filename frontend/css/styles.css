@@ -135,3 +135,8 @@ input[type="checkbox"] { width: auto; margin: 0 .4rem 0 0; }
 .filter-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr)); gap: .5rem 1rem; align-items: start; }
 .filter-grid label { margin: 0; } .filter-grid input, .filter-grid select { display: block; margin-top: .3rem; }
 .admin-list { overflow-x: auto; }
+.tag-options { display: flex; flex-wrap: wrap; gap: .35rem; margin: .4rem 0; }
+.tag-chip { display: inline-block; width: auto; padding: .3rem .65rem; border: 1px solid #617568; border-radius: 1rem; background: #fff; color: #244132; text-decoration: none; }
+.tag-chip[aria-pressed="true"], .tag-chip.selected { background: #244132; color: #fff; }
+#tag-list label:has(input:checked) { background: #244132; color: #fff; }
+#tag-list label { border: 1px solid #617568; border-radius: 1rem; padding: .3rem .65rem; }
