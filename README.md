@@ -128,6 +128,8 @@ The admin dashboard provides rental pickup, return and cancellation; reservation
 
 Relevant business changes and email jobs are committed together through a transactional outbox. An in-process worker polls every 10 seconds and delivers through Brevo. After failures it schedules retries after 30 and 60 seconds; the third failure becomes **failed**. Admin Retry resets and immediately attempts a failed job. Mark as Manually Sent changes it to **sent_manually** and removes it from the failed queue.
 
+Failed-email transitions and manual retries are handled in the email service. Each outbox job uses a stable Brevo idempotency key on retries to reduce duplicate delivery after an ambiguous failure. Brevo documents a limited deduplication window: its [transactional-email changelog](https://developers.brevo.com/changelog/2021/11/10) says 15 minutes, while its newer [batch guide](https://developers.brevo.com/docs/heterogenous-versions-batch-emails) says 30 minutes. Later retries may send again. A duplicate response is not automatically treated as delivery confirmation, and provider behavior should be verified before relying on it as a delivery guarantee.
+
 ## API evolution
 
 Each of these changes is additive for clients that tolerate additional response fields:
@@ -159,6 +161,14 @@ docker rm -f -v bookrent-test-pg
 ```
 
 Choose a free local port if 55432 is occupied. Use the project `.env` for the other application settings as described above; the test URL controls the separate integration database. Concurrent reservation queue positions reflect the serialized order in which requests acquire the book lock, not the order in which clients start sending requests.
+
+For a live demo, use a controlled local database, two existing email-verified users, and a book with exactly one available copy. The script creates one real rental, so do not use production data. Supply `BOOKRENT_USER_A_EMAIL`, `BOOKRENT_USER_A_PASSWORD`, `BOOKRENT_USER_B_EMAIL`, and `BOOKRENT_USER_B_PASSWORD` as environment variables (avoid passwords in shell history), then run:
+
+```powershell
+python scripts/concurrency_test.py --base-url http://127.0.0.1:8000 --book-id 123
+```
+
+The script checks availability and both logins before competing requests. A valid run yields one `201` and one `409`; competing users must not have ready reservations for the book. The pre-check is a snapshot, so no other process should change its copies during the demo.
 
 To measure a running local app, execute `python scripts/stability_smoke.py --url http://127.0.0.1:8000 --requests 100`. It reports success/error counts and average and p95 response times for sequential `GET /books` calls. This is a local stability/smoke measurement, not a production benchmark; results depend on the machine, data, and logging.
 

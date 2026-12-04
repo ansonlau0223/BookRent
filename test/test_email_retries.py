@@ -125,3 +125,33 @@ def test_failed_delivery_does_not_block_other_due_jobs(db, monkeypatch):
     assert utc(first.next_attempt_at) > datetime.now(timezone.utc)
     assert second.status == "sent"
     assert post.call_count == 2
+
+
+def test_brevo_idempotency_key_is_stable_per_job(db, monkeypatch):
+    from uuid import UUID
+    first = make_job(db)
+    second = make_job(db)
+    post = Mock(side_effect=[httpx.ConnectError("ambiguous"), Mock(), Mock()])
+    monkeypatch.setattr(email_service.httpx, "post", post)
+    with pytest.raises(httpx.ConnectError):
+        email_service.send_email_job(db, first)
+    email_service.send_email_job(db, first)
+    email_service.send_email_job(db, second)
+    keys = [call.kwargs["json"]["headers"]["idempotencyKey"] for call in post.call_args_list]
+    assert keys[0] == keys[1] and keys[0] != keys[2]
+    UUID(keys[0])
+
+
+def test_email_services_reject_nonfailed_jobs(db):
+    from fastapi import HTTPException
+    job = make_job(db)
+    for action in (email_service.retry_failed_email_job, email_service.mark_email_manually_sent):
+        with pytest.raises(HTTPException) as error:
+            action(db, job.id)
+        assert error.value.status_code == 409
+
+
+def test_email_service_marks_failed_job_manually_sent(db):
+    job = make_job(db, status="failed", retry_count=3)
+    result = email_service.mark_email_manually_sent(db, job.id)
+    assert result == {"id": job.id, "status": "sent_manually", "retryCount": 3}

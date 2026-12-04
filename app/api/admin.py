@@ -10,7 +10,7 @@ from app.models.reservation import Reservation
 from app.db.session import get_db
 from app.models.email_outbox import EmailOutbox
 from app.api.dependencies import require_admin
-from app.services.email_service import send_email_job
+from app.services import email_service
 from app.services.rental_service import confirm_pickup, return_rental
 from app.services.reservation_service import cancel_reservation
 from app.schemas.admin_book import AdminBookCreate, AdminBookUpdate
@@ -135,51 +135,7 @@ def retry_failed_email(
     ),
     db: Session = Depends(get_db)
 ):
-    email_job = (
-        db.query(EmailOutbox)
-        .filter(
-            EmailOutbox.id == job_id
-        )
-        .with_for_update()
-        .first()
-    )
-
-    if email_job is None:
-        raise HTTPException(
-            status_code=404,
-            detail="Email job not found"
-        )
-
-    if email_job.status != "failed":
-        raise HTTPException(
-            status_code=409,
-            detail="Email job is not failed"
-        )
-
-    email_job.status = "pending"
-    email_job.retry_count = 0
-    email_job.next_attempt_at = None
-
-    db.commit()
-    db.refresh(email_job)
-
-    try:
-        send_email_job(
-            db,
-            email_job
-        )
-
-    except Exception:
-        raise HTTPException(
-            status_code=502,
-            detail="Email retry failed"
-        )
-
-    return {
-        "id": email_job.id,
-        "status": email_job.status,
-        "retryCount": email_job.retry_count
-    }
+    return email_service.retry_failed_email_job(db, job_id)
 
 @router.post("/failed-emails/{job_id}/mark-manually-sent")
 def mark_email_manually_sent(
@@ -187,15 +143,7 @@ def mark_email_manually_sent(
     current_admin: User = Depends(require_admin),
     db: Session = Depends(get_db)
 ):
-    job = db.query(EmailOutbox).filter(EmailOutbox.id == job_id).with_for_update().first()
-    if job is None:
-        raise HTTPException(status_code=404, detail="Email job not found")
-    if job.status != "failed":
-        raise HTTPException(status_code=409, detail="Email job is not failed")
-    job.status = "sent_manually"
-    job.next_attempt_at = None
-    db.commit()
-    return {"id": job.id, "status": job.status, "retryCount": job.retry_count}
+    return email_service.mark_email_manually_sent(db, job_id)
 
 @router.get("/rentals/active")
 def get_active_rentals(

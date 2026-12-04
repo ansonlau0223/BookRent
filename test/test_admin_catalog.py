@@ -195,6 +195,7 @@ def test_manual_resolution_and_queue_counts(client_db, monkeypatch):
         assert client.post(f"/admin/failed-emails/{record.id}/mark-manually-sent").status_code == 409
     app.dependency_overrides[get_current_user] = lambda: user
     assert client.post(f"/admin/failed-emails/{job.id}/mark-manually-sent").status_code == 403
+    assert client.post(f"/admin/failed-emails/{job.id}/retry").status_code == 403
 
 
 def test_catalog_filter_combinations_and_sort_options(client_db):
