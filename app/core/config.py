@@ -4,6 +4,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 class Settings(BaseSettings):
     database_url: str
+    app_base_url: str = "http://127.0.0.1:8000"
 
     jwt_secret: str
     jwt_algorithm: str = "HS256"

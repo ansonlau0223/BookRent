@@ -8,6 +8,7 @@ from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
+from app.core.verification import render_verification_body
 from app.models.email_outbox import EmailOutbox
 
 
@@ -54,7 +55,7 @@ def send_email_job(
                 "subject":
                     email_job.subject,
                 "textContent":
-                    email_job.body
+                    render_verification_body(email_job.body)
             },
             timeout=10.0
         )

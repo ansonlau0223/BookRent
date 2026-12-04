@@ -6,13 +6,18 @@ from app.schemas.user import (
     UserRegister,
     UserLogin,
     UserResponse,
-    TokenResponse
+    TokenResponse,
+    VerifyEmailRequest,
+    ResendVerificationRequest,
+    MessageResponse,
 )
 
 from app.services.user_service import (
     create_user,
     login_user,
-    get_user_profile
+    get_user_profile,
+    verify_email,
+    resend_verification,
 )
 
 from app.api.dependencies import get_current_user
@@ -22,6 +27,18 @@ router = APIRouter(
     prefix="/auth",
     tags=["auth"]
 )
+
+
+@router.post("/verify-email", response_model=MessageResponse)
+def verify_email_endpoint(request: VerifyEmailRequest, db: Session = Depends(get_db)):
+    verify_email(db, request.token)
+    return {"message": "Email verified successfully. You can now log in."}
+
+
+@router.post("/resend-verification", response_model=MessageResponse)
+def resend_verification_endpoint(request: ResendVerificationRequest, db: Session = Depends(get_db)):
+    resend_verification(db, request.email)
+    return {"message": "If this account requires verification, a new email has been sent."}
 
 
 @router.post(

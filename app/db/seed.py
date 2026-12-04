@@ -182,6 +182,7 @@ def seed_database():
 
         if admin is None:
             admin = User(
+                email_verified=True,
                 email=settings.admin_email,
                 password_hash=hash_password(
                     settings.admin_password

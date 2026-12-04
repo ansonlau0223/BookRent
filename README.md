@@ -32,6 +32,8 @@ Set a strong unique `JWT_SECRET`, `ADMIN_PASSWORD`, and `POSTGRES_PASSWORD`, and
 
 `.env` is ignored by Git and excluded from the Docker build context. `.env.example` contains placeholders only. Leave the OpenRouter and Brevo values blank if those providers are not configured. The assistant falls back to its rule-based provider; email jobs cannot be delivered without Brevo and will eventually appear in the failed-email dashboard. Never commit real credentials.
 
+Set `APP_BASE_URL` to the browser-accessible application origin (development default `http://127.0.0.1:8000`). Registration verification requires a working Brevo configuration and an inbox reachable by the user.
+
 ## Local development
 
 From the repository root, create and activate a virtual environment, then install dependencies:
@@ -88,7 +90,9 @@ Requests receive an `X-Correlation-ID` (or reuse one supplied by the caller). Re
 
 ## Catalog and account workflows
 
-Users register and sign in with a JWT stored in browser local storage. Protected API routes validate the token; admin routes also check the user's role. Profile shows the user ID, rentals and reservations. The catalog supports text, genre, tags, availability, minimum year and rating filters, sorting, and pagination. Tag matching defaults to ALL; users can choose ANY. Signed-in users can submit book reviews.
+New accounts must verify their email before login. Registration saves the unverified user and a verification email in the same transaction; the worker delivers the message. The link expires after 24 hours. `POST /auth/verify-email` consumes the token and `POST /auth/resend-verification` issues a replacement with a generic response; resends for an account are limited to once per minute. A replacement invalidates the old token. The account stores a SHA-256 hash; the outbox stores a random nonce and the worker derives the token using a domain-separated HMAC with the JWT secret just before sending. Changing that secret invalidates unsent verification links. The link uses a URL fragment to avoid sending the token in server access logs; it is cleared from browser history by the verification page. Consumed links cannot be reused. Apply `python -m alembic upgrade head` before running the updated app: the migration marks existing users verified, and newly registered users start unverified.
+
+After verification, users sign in with a JWT stored in browser local storage. Protected API routes validate the token; admin routes also check the user's role. Profile shows the user ID, rentals and reservations. The catalog supports text, genre, tags, availability, minimum year and rating filters, sorting, and pagination. Tag matching defaults to ALL; users can choose ANY. Signed-in users can submit book reviews.
 
 Each title may have several physical copies. Creating a rental assigns a copy and marks the rental **active** and **awaiting pickup**. An admin confirms pickup, changing pickup status to **picked up**, then can confirm a return, changing rental status to **returned**. An admin may cancel an active rental instead. Return is rejected before pickup; cancellation remains available. Start and due dates are set when the rental is created, not when pickup is confirmed. A pickup location is optional.
 
@@ -109,6 +113,8 @@ Each of these changes is additive for clients that tolerate additional response 
 - Admin book, tag and copy management operations, including safe deletion, are additional routes.
 - `createdAt` is an additional field in user and admin reservation responses; legacy records may contain null.
 - The catalog `tagMode` query parameter supports `all` and `any`; omitting it preserves the previous ALL behavior.
+- Verification columns are internal; `POST /auth/verify-email` and `POST /auth/resend-verification` are additive routes.
+- Login for newly registered, unverified accounts intentionally returns 403 until verification. Existing accounts are marked verified by the migration.
 
 Existing paths and request-required fields remain available, so no new major API version was introduced. The pickup policy also changes behavior: a return now conflicts until pickup is confirmed. Clients that previously returned a newly created rental directly must adjust; unchanged paths alone do not guarantee behavioral compatibility. Some dynamic response bodies, including `/me/reservations`, are not described field-by-field in the current generated OpenAPI schema.
 
