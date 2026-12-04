@@ -1,3 +1,80 @@
 <!DOCTYPE html>
-<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>BookRent - Profile</title><link rel="stylesheet" href="/css/styles.css"><script defer src="/js/common.js?v=ready"></script><script defer src="/js/ai-assistant.js"></script><script defer src="/js/profile.js?v=ready"></script></head>
-<body><header><nav id="site-nav" aria-label="Main navigation"></nav></header><main><div class="page-heading"><p class="eyebrow">Your account</p><h1>My profile</h1><p class="lede">Your rentals, reservations, and account details in one place.</p></div><p id="message" class="status" role="status" aria-live="polite"></p><section data-ai-target="profile"><h2>Account</h2><div id="profile-summary">Loading...</div></section><section data-ai-target="profile-rentals"><h2>My Rentals</h2><div class="filter-row"><label for="rental-search">Search rentals<input id="rental-search" type="search" placeholder="Book, ID, or copy"></label><label for="rental-status">Status<select id="rental-status"><option value="">All</option><option value="active">Active</option><option value="returned">Returned</option><option value="cancelled_by_admin">Cancelled by admin</option></select></label><label for="rental-due-from">Due date from<input id="rental-due-from" type="date"></label><label for="rental-due-to">Due date to<input id="rental-due-to" type="date"></label><label for="rental-sort">Sort rentals<select id="rental-sort"><option value="due-asc">Due date soonest</option><option value="due-desc">Due date latest</option><option value="start-desc">Start date newest</option><option value="start-asc">Start date oldest</option><option value="title">Book title A–Z</option><option value="title-desc">Book title Z–A</option><option value="status">Status</option></select></label><button type="button" id="clear-rentals" class="button-secondary">Clear filters</button></div><div id="profile-rentals"></div></section><section data-ai-target="profile-reservations"><h2>My Reservations</h2><div class="filter-row"><label for="reservation-search">Search reservations<input id="reservation-search" type="search" placeholder="Book or ID"></label><label for="reservation-status">Status<select id="reservation-status"><option value="">All</option><option value="waiting">Waiting</option><option value="ready">Ready</option><option value="fulfilled">Fulfilled</option><option value="cancelled">Cancelled</option><option value="cancelled_by_admin">Cancelled by admin</option></select></label><label for="reservation-sort">Sort reservations<select id="reservation-sort"><option value="queue">Queue position</option><option value="newest">Newest</option><option value="oldest">Oldest</option><option value="title">Book title A–Z</option><option value="title-desc">Book title Z–A</option><option value="status">Status</option></select></label><button type="button" id="clear-reservations" class="button-secondary">Clear filters</button></div><div id="profile-reservations"></div></section></main></body></html>
+<html lang="en">
+    <head>
+        <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <title>BookRent - Profile</title>
+        <link rel="stylesheet" href="/css/styles.css">
+        <script defer src="/js/common.js?v=ready"></script>
+        <script defer src="/js/ai-assistant.js"></script>
+        <script defer src="/js/profile.js?v=ready"></script>
+    </head>
+    <body>
+        <header>
+            <nav id="site-nav" aria-label="Main navigation"></nav>
+        </header>
+        <main>
+            <div class="page-heading">
+                <p class="eyebrow">Your account</p>
+                <h1>My profile</h1>
+                <p class="lede">Your rentals, reservations, and account details in one place.</p>
+            </div>
+            <p id="message" class="status" role="status" aria-live="polite"></p>
+            <section data-ai-target="profile">
+                <h2>Account</h2>
+                <div id="profile-summary">Loading...</div>
+            </section>
+            <section data-ai-target="profile-rentals">
+                <h2>My Rentals</h2>
+                <div class="filter-row">
+                    <label for="rental-search">Search rentals<input id="rental-search" type="search" placeholder="Book, ID, or copy"></label>
+                    <label for="rental-status">Status<select id="rental-status">
+                            <option value="">All</option>
+                            <option value="active">Active</option>
+                            <option value="returned">Returned</option>
+                            <option value="cancelled_by_admin">Cancelled by admin</option>
+                        </select></label>
+                    <label for="rental-due-from">Due date from<input id="rental-due-from" type="date"></label>
+                    <label for="rental-due-to">Due date to<input id="rental-due-to" type="date"></label>
+                    <label for="rental-sort">Sort rentals<select id="rental-sort">
+                            <option value="due-asc">Due date soonest</option>
+                            <option value="due-desc">Due date latest</option>
+                            <option value="start-desc">Start date newest</option>
+                            <option value="start-asc">Start date oldest</option>
+                            <option value="title">Book title A–Z</option>
+                            <option value="title-desc">Book title Z–A</option>
+                            <option value="status">Status</option>
+                        </select></label>
+                    <button type="button" id="clear-rentals" class="button-secondary">Clear filters</button>
+                </div>
+                <div id="profile-rentals">
+                </div>
+            </section>
+            <section data-ai-target="profile-reservations">
+                <h2>My Reservations</h2>
+                <div class="filter-row">
+                    <label for="reservation-search">Search reservations<input id="reservation-search" type="search" placeholder="Book or ID"></label>
+                    <label for="reservation-status">Status<select id="reservation-status">
+                            <option value="">All</option>
+                            <option value="waiting">Waiting</option>
+                            <option value="ready">Ready</option>
+                            <option value="fulfilled">Fulfilled</option>
+                            <option value="cancelled">Cancelled</option>
+                            <option value="cancelled_by_admin">Cancelled by admin</option>
+                        </select></label>
+                    <label for="reservation-sort">Sort reservations<select id="reservation-sort">
+                            <option value="queue">Queue position</option>
+                            <option value="newest">Newest</option>
+                            <option value="oldest">Oldest</option>
+                            <option value="title">Book title A–Z</option>
+                            <option value="title-desc">Book title Z–A</option>
+                            <option value="status">Status</option>
+                        </select></label>
+                    <button type="button" id="clear-reservations" class="button-secondary">Clear filters</button>
+                </div>
+                <div id="profile-reservations">
+                </div>
+            </section>
+        </main>
+    </body>
+</html>

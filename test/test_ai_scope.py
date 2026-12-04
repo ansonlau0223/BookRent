@@ -14,8 +14,11 @@ def test_assistant_loaded_only_on_user_pages(name):
     assert '/js/ai-assistant.js' in (Path('frontend') / name).read_text(encoding='utf-8')
 
 
-def test_admin_page_does_not_load_assistant():
-    assert '/js/ai-assistant.js' not in Path('frontend/admin.html').read_text(encoding='utf-8')
+@pytest.mark.parametrize("name", ["admin.html", "admin-book.html", "admin-copies.html", "admin-tags.html"])
+def test_admin_pages_do_not_load_assistant(name):
+    page = (Path('frontend') / name).read_text(encoding='utf-8')
+    assert '/js/ai-assistant.js' not in page
+    assert 'data-ai-target=' not in page
 
 
 @pytest.mark.parametrize("query", [

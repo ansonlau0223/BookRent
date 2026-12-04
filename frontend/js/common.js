@@ -5,7 +5,10 @@
     const authFetch = (path, options = {}) => fetch(path, {
         ...options, headers: { ...options.headers, ...(token() ? { Authorization: `Bearer ${token()}` } : {}) }
     });
-    const show = (id, message) => { const element = document.getElementById(id); if (element) element.textContent = message; };
+    const show = (id, message) => {
+        const element = document.getElementById(id);
+        if (element) element.textContent = message;
+    };
     const highlight = target => {
         document.querySelectorAll(".ai-highlight").forEach(el => el.classList.remove("ai-highlight"));
         if (!target) return false;
@@ -66,8 +69,10 @@
         return false;
     }
     function detailLink(book, parent) {
-        const link = document.createElement("a"); link.href = `/book.html?id=${encodeURIComponent(book.id)}`;
-        link.textContent = book.title; parent.appendChild(link);
+        const link = document.createElement("a");
+        link.href = `/book.html?id=${encodeURIComponent(book.id)}`;
+        link.textContent = book.title;
+        parent.appendChild(link);
     }
     async function readyBookIds() {
         if (!await authReady) return new Set();
@@ -94,7 +99,12 @@
             const response = await authFetch(`/books/${bookId}/${action === "rent" ? "rentals" : "reservations"}`, options);
             const data = await response.json();
             if (!response.ok) throw new Error(typeof data.detail === "string" ? data.detail : "Request failed.");
-            show("message", action === "rent" ? (data.pickupLocation ? `Rental created. Pick up your book at ${data.pickupLocation}.` : "Rental created. Your book is awaiting pickup.") : `Reservation created. ID: ${data.reservationId}`);
+            const message = action === "rent"
+                ? (data.pickupLocation
+                    ? `Rental created. Pick up your book at ${data.pickupLocation}.`
+                    : "Rental created. Your book is awaiting pickup.")
+                : `Reservation created. ID: ${data.reservationId}`;
+            show("message", message);
             if (onSuccess) await onSuccess();
         } catch (error) { show("message", error.message || "Request failed."); }
     }
@@ -127,7 +137,11 @@
     function confirmDeleteBook(title) {
         return window.confirm(`Delete "${title}"?\n\nThis is only allowed when the book has no historical rental, reservation or review records.`);
     }
-    window.BookRent = { readyBookIds, bookActions, confirmDeleteBook, createPager, badge, token, setToken, go, authFetch, authReady, show, highlight, requireLogin, logout, detailLink, bookAction };
+    window.BookRent = {
+        readyBookIds, bookActions, confirmDeleteBook, createPager, badge,
+        token, setToken, go, authFetch, authReady, show, highlight,
+        requireLogin, logout, detailLink, bookAction
+    };
     document.addEventListener("DOMContentLoaded", () => {
         setupNav();
         document.querySelectorAll(".password-toggle").forEach(button => {

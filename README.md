@@ -86,12 +86,31 @@ The suite includes a drift check comparing the generated OpenAPI schema against 
 
 Requests receive an `X-Correlation-ID` (or reuse one supplied by the caller). Request start and finish events and unhandled exceptions are logged with the ID. The global exception handler attempts an admin email alert for unexpected errors when Brevo is configured; a provider failure does not replace the error response. Failed email jobs are visible in the admin dashboard.
 
-## Core workflows
+## Catalog and account workflows
 
-- A signed-in user rents an available physical copy, optionally specifying a pickup location. The rental request requires an `Idempotency-Key`.
-- If no copy is available, a user can join the waiting reservation queue. When an administrator confirms a physical return, the first waiting reservation becomes ready and owns that exact copy; otherwise the copy becomes available.
-- The ready user rents the reserved copy. Cancelling a ready reservation or an active rental can transfer its copy to the next waiting reservation.
-- Email notifications are saved in the same database transaction as the relevant action. The worker retries failed sends after 30 seconds, then 60 seconds; the third failure is marked failed. An administrator can retry a failed job from the dashboard.
+Users register and sign in with a JWT stored in browser local storage. Protected API routes validate the token; admin routes also check the user's role. Profile shows the user ID, rentals and reservations. The catalog supports text, genre, tags, availability, minimum year and rating filters, sorting, and pagination. Tag matching defaults to ALL; users can choose ANY. Signed-in users can submit book reviews.
+
+Each title may have several physical copies. Creating a rental assigns a copy and marks the rental **active** and **awaiting pickup**. An admin confirms pickup, changing pickup status to **picked up**, then can confirm a return, changing rental status to **returned**. An admin may cancel an active rental instead. Return is rejected before pickup; cancellation remains available. Start and due dates are set when the rental is created, not when pickup is confirmed. A pickup location is optional.
+
+When no copy is available, a reservation waits at the title level. A return or admin cancellation promotes the first waiting reservation and links the exact physical copy to it as **ready**. The user can select Rent now; the same copy is rented, the reservation becomes **fulfilled**, and the rental awaits pickup. Cancelling a ready reservation transfers or releases its copy. Reservation history includes cancelled and admin-cancelled states. Historical reservation creation times are unknown and stored as null.
+
+## Administration and email
+
+The admin dashboard provides rental pickup, return and cancellation; reservation cancellation; user and inventory views; catalog and copy management; and tag management. Available or retired copies can be deleted with an unused book. A book with rental, reservation or review history, or a rented or reserved copy, cannot be deleted. Deleting a tag removes its book associations, not the books.
+
+Relevant business changes and email jobs are committed together through a transactional outbox. An in-process worker polls every 10 seconds and delivers through Brevo. After failures it schedules retries after 30 and 60 seconds; the third failure becomes **failed**. Admin Retry resets and immediately attempts a failed job. Mark as Manually Sent changes it to **sent_manually** and removes it from the failed queue.
+
+## API evolution
+
+Each of these changes is additive for clients that tolerate additional response fields:
+
+- `pickupLocation` is optional in rental requests, so older requests can omit it.
+- `pickupStatus` is an additional rental response field; `/admin/rentals/{rental_id}/pickup` is a new admin route.
+- Admin book, tag and copy management operations, including safe deletion, are additional routes.
+- `createdAt` is an additional field in user and admin reservation responses; legacy records may contain null.
+- The catalog `tagMode` query parameter supports `all` and `any`; omitting it preserves the previous ALL behavior.
+
+Existing paths and request-required fields remain available, so no new major API version was introduced. The pickup policy also changes behavior: a return now conflicts until pickup is confirmed. Clients that previously returned a newly created rental directly must adjust; unchanged paths alone do not guarantee behavioral compatibility. Some dynamic response bodies, including `/me/reservations`, are not described field-by-field in the current generated OpenAPI schema.
 
 ## Concurrency and Stability Validation
 
@@ -117,4 +136,4 @@ To measure a running local app, execute `python scripts/stability_smoke.py --url
 
 The static frontend uses shared CSS and JavaScript under `frontend/css/` and `frontend/js/`. Home provides catalog search and rental actions; separate Login and Register pages handle accounts; book detail pages show reviews and rental options; Profile and Admin have their own protected views. The navigation bar checks `/auth/profile` before showing the Admin link, and the backend remains responsible for authorization.
 
-The right-side assistant is shared by Home, Book, Profile, Login, and Register; it is not available on the Admin page. It saves the recent conversation, results, panel state, and any pending highlight in the current tab's `sessionStorage`, so internal navigation keeps the conversation and can highlight a destination control. For reliability, a browser refresh also retains the conversation; closing the tab clears its session storage. The assistant only navigates and highlights—it does not perform rental, reservation, or admin actions on the user's behalf.
+The user-facing assistant is shared by Home, Book, Profile, Login, and Register; it is not loaded on any Admin page. OpenRouter is the primary provider, with a deterministic rule-based fallback. Catalog context comes from the database. Its structured response carries intent, message, page, target, filters and book results. It saves the recent conversation, results, panel state, and any pending highlight in the current tab's `sessionStorage`, so internal navigation keeps the conversation and can highlight a destination control. For reliability, a browser refresh also retains the conversation; closing the tab clears its session storage. The assistant only navigates and highlights—it does not perform rental, reservation, or admin actions on the user's behalf.

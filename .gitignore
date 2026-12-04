@@ -3,3 +3,9 @@ __pycache__/
 *.pyc
 .env
 .pytest_cache/
+# Local test databases and coverage output
+*.sqlite
+*.sqlite3
+*.db
+.coverage
+htmlcov/

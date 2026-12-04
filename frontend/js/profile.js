@@ -2,7 +2,8 @@
     if (!BookRent.requireLogin("Please log in to open your profile.")) return;
     let rentals = [], reservations = [], titles = new Map();
     const byId = id => document.getElementById(id);
-    const rentalPager = BookRent.createPager(byId("profile-rentals"), render), reservationPager = BookRent.createPager(byId("profile-reservations"), render);
+    const rentalPager = BookRent.createPager(byId("profile-rentals"), render);
+    const reservationPager = BookRent.createPager(byId("profile-reservations"), render);
     function addField(grid, label, value) {
         const field = document.createElement("div");
         const key = document.createElement("span"); key.className = "record-label"; key.textContent = label;
@@ -70,8 +71,11 @@
             if (reservation.status === "ready" && reservation.bookCopyId) addField(grid, "Reserved copy", reservation.bookCopyId);
             card.append(heading, BookRent.badge(reservation.status), grid);
             if (reservation.status === "ready") {
-                const explanation = document.createElement("p"); explanation.textContent = "Your reserved copy is ready. Rent it to confirm the rental and collect it.";
-                const rent = document.createElement("button"); rent.type = "button"; rent.textContent = "Rent now";
+                const explanation = document.createElement("p");
+                explanation.textContent = "Your reserved copy is ready. Rent it to confirm the rental and collect it.";
+                const rent = document.createElement("button");
+                rent.type = "button";
+                rent.textContent = "Rent now";
                 rent.addEventListener("click", async () => {
                     rent.disabled = true;
                     try { await BookRent.bookAction(reservation.bookId, "rent", null, refresh); }

@@ -1,20 +1,89 @@
 <!DOCTYPE html>
-<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>BookRent - Home</title><link rel="stylesheet" href="/css/styles.css"><script defer src="/js/common.js?v=ready"></script><script defer src="/js/ai-assistant.js"></script><script defer src="/js/catalog.js?v=ready"></script></head>
-<body><header><nav id="site-nav" aria-label="Main navigation"></nav></header><main>
-<div class="page-heading"><p class="eyebrow">Your next chapter starts here</p><h1>Explore the catalog</h1><p class="lede">Browse the collection, find your next read, and keep track of your rentals in one place.</p></div>
-<p id="message" class="status" role="status" aria-live="polite"></p>
-<section aria-label="Catalog filters">
-<form id="search-form"><div class="filter-grid">
-<label>Search<input id="search" type="search" placeholder="Title, author, or keyword"></label>
-<label>Genre<select id="genre"><option value="">All genres</option></select></label>
-<div class="tag-picker" id="tag-picker"><span class="tag-picker-label">Tags</span><button id="tag-toggle" type="button" class="button-secondary" aria-expanded="false" aria-controls="tag-panel">Choose tags ▾</button>
-<div id="tag-panel" class="tag-panel" hidden><fieldset class="tag-mode"><legend>Tag matching</legend><div class="tag-mode-options"><label><input type="radio" name="tag-mode" value="all" checked><span>Match ALL</span></label><label><input type="radio" name="tag-mode" value="any"><span>Match ANY</span></label></div></fieldset><p id="tag-mode-help" class="tag-help">Book must contain every selected tag.</p><label for="tag-search">Search tags</label><input id="tag-search" type="search" autocomplete="off" placeholder="Find a tag"><div id="tag-options" class="tag-options"></div><p id="tag-empty" class="tag-help" hidden>No matching tags.</p><div class="tag-panel-actions"><button id="clear-tags" class="button-secondary" type="button" hidden>Clear tags</button><button id="tag-done" type="button">Done</button></div></div>
-<div id="selected-tags" class="tag-options" aria-label="Selected tags"></div></div>
-<label>Availability<select id="availability"><option value="">All</option><option value="true">Available</option><option value="false">Unavailable</option></select></label>
-<label>Minimum publication year<input id="min-year" type="number" min="1"></label>
-<label>Minimum rating<input id="min-rating" type="number" min="1" max="5" step="0.1"></label>
-<label>Sort<select id="sort"><option value="">Default</option><option value="rating_desc">Highest rated</option><option value="year_desc">Newest publication year</option><option value="year_asc">Oldest publication year</option><option value="title_asc">Title A–Z</option><option value="title_desc">Title Z–A</option><option value="availability_desc">Most available copies</option></select></label>
-<label>Pickup location (optional)<input id="pickup-location" type="text" maxlength="200" placeholder="e.g. Front Desk"></label>
-</div><div class="action-row"><button type="submit">Apply filters</button><button type="button" class="button-secondary" id="clear-catalog">Clear filters</button></div></form>
-</section><div class="section-heading"><div><p class="eyebrow">Find a book</p><h2>Browse titles</h2></div><button id="refresh-books-button" class="button-secondary" data-ai-target="refresh-books" type="button">Refresh books</button></div>
-<p id="catalog-count" role="status" aria-live="polite"></p><div id="books" class="cards"></div></main></body></html>
+<html lang="en">
+    <head>
+        <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <title>BookRent - Home</title>
+        <link rel="stylesheet" href="/css/styles.css">
+        <script defer src="/js/common.js?v=ready"></script>
+        <script defer src="/js/ai-assistant.js"></script>
+        <script defer src="/js/catalog.js?v=ready"></script>
+    </head>
+    <body>
+        <header>
+            <nav id="site-nav" aria-label="Main navigation"></nav>
+        </header>
+        <main>
+            <div class="page-heading">
+                <p class="eyebrow">Your next chapter starts here</p>
+                <h1>Explore the catalog</h1>
+                <p class="lede">Browse the collection, find your next read, and keep track of your rentals in one place.</p>
+            </div>
+            <p id="message" class="status" role="status" aria-live="polite"></p>
+            <section aria-label="Catalog filters">
+                <form id="search-form">
+                    <div class="filter-grid">
+                        <label>Search<input id="search" type="search" placeholder="Title, author, or keyword"></label>
+                        <label>Genre<select id="genre">
+                                <option value="">All genres</option>
+                            </select></label>
+                        <div class="tag-picker" id="tag-picker"><span class="tag-picker-label">Tags</span>
+                            <button id="tag-toggle" type="button" class="button-secondary" aria-expanded="false" aria-controls="tag-panel">Choose tags ▾</button>
+                            <div id="tag-panel" class="tag-panel" hidden>
+                                <fieldset class="tag-mode">
+                                    <legend>Tag matching</legend>
+                                    <div class="tag-mode-options">
+                                        <label><input type="radio" name="tag-mode" value="all" checked><span>Match ALL</span></label>
+                                        <label><input type="radio" name="tag-mode" value="any"><span>Match ANY</span></label>
+                                    </div>
+                                </fieldset>
+                                <p id="tag-mode-help" class="tag-help">Book must contain every selected tag.</p>
+                                <label for="tag-search">Search tags</label><input id="tag-search" type="search" autocomplete="off" placeholder="Find a tag">
+                                <div id="tag-options" class="tag-options">
+                                </div>
+                                <p id="tag-empty" class="tag-help" hidden>No matching tags.</p>
+                                <div class="tag-panel-actions">
+                                    <button id="clear-tags" class="button-secondary" type="button" hidden>Clear tags</button>
+                                    <button id="tag-done" type="button">Done</button>
+                                </div>
+                            </div>
+                            <div id="selected-tags" class="tag-options" aria-label="Selected tags">
+                            </div>
+                        </div>
+                        <label>Availability<select id="availability">
+                                <option value="">All</option>
+                                <option value="true">Available</option>
+                                <option value="false">Unavailable</option>
+                            </select></label>
+                        <label>Minimum publication year<input id="min-year" type="number" min="1"></label>
+                        <label>Minimum rating<input id="min-rating" type="number" min="1" max="5" step="0.1"></label>
+                        <label>Sort<select id="sort">
+                                <option value="">Default</option>
+                                <option value="rating_desc">Highest rated</option>
+                                <option value="year_desc">Newest publication year</option>
+                                <option value="year_asc">Oldest publication year</option>
+                                <option value="title_asc">Title A–Z</option>
+                                <option value="title_desc">Title Z–A</option>
+                                <option value="availability_desc">Most available copies</option>
+                            </select></label>
+                        <label>Pickup location (optional)<input id="pickup-location" type="text" maxlength="200" placeholder="e.g. Front Desk"></label>
+                    </div>
+                    <div class="action-row">
+                        <button type="submit">Apply filters</button>
+                        <button type="button" class="button-secondary" id="clear-catalog">Clear filters</button>
+                    </div>
+                </form>
+            </section>
+            <div class="section-heading">
+                <div>
+                    <p class="eyebrow">Find a book</p>
+                    <h2>Browse titles</h2>
+                </div>
+                <button id="refresh-books-button" class="button-secondary" data-ai-target="refresh-books" type="button">Refresh books</button>
+            </div>
+            <p id="catalog-count" role="status" aria-live="polite"></p>
+            <div id="books" class="cards">
+            </div>
+        </main>
+    </body>
+</html>
