@@ -73,6 +73,30 @@ docker compose up -d app
 
 Compose waits for PostgreSQL's healthcheck before running the app or one-off commands. The app connects to host `db` inside Compose and is published at `http://localhost:8000/`; PostgreSQL data stays in the existing `bookrent_data` volume. The seed command is optional and is intended for development. Migrations are explicit, not automatically run at startup. `docker compose down` stops the stack without deleting its volume.
 
+## Render and Neon demo deployment
+
+This setup is intended for a single-instance course demo, not a horizontally scaled production service. Push the desired commit to GitHub before connecting Render; no secrets belong in Git.
+
+1. Create a Neon project and database. Copy its PostgreSQL connection string, including its SSL parameters, into a secure environment variable named `DATABASE_URL`. A Neon `postgresql://` URL is normalized to SQLAlchemy's installed `psycopg` driver. Keep `sslmode=require` (and any supplied channel-binding option). Use Neon's **direct**, non-pooler connection for migrations. The app checks pooled connections before reuse after idle disconnects.
+2. From a trusted local shell with this repository's dependencies installed, set `DATABASE_URL` to the Neon URL and set `JWT_SECRET`, `ADMIN_EMAIL`, and `ADMIN_PASSWORD` in that shell. Verify the target is the new Neon database, not the development database. Run `python -m alembic upgrade head`, then `python -m alembic current` and confirm head `a8c713e5d942`. Migration is a separate, deliberate step: never drop or reset a database. Render Free has no shell or pre-deploy command; repeat the migration once before deploying later schema changes, while coordinating with the running service.
+3. If initial demo data is wanted, run `python -m app.db.seed` **once against that Neon database** in the same trusted shell. It adds the sample catalog only when the catalog is empty and creates the configured admin if absent. If that email already exists, it promotes that user to admin without changing its password; choose the email carefully. Seeding is not run on app startup. Clear the shell's temporary environment afterward.
+4. Create a Render Free Web Service from the GitHub repository, using the included `render.yaml` Blueprint (Docker runtime), or manually choose Docker and set health-check path `/health/ready`. Configure the environment variables below in Render's dashboard before starting the service. Set `APP_BASE_URL` to `https://<your-service>.onrender.com` using the actual public URL and redeploy after setting it; otherwise verification links will not reach the deployed site. Frontend and API share the same origin, so no permissive CORS configuration is required.
+5. Deploy, open `/health/ready` and `/health/live`, then open the public home page and test registration, verification and login. Avoid entering real secrets in commands, Git, issue reports, screenshots or logs.
+
+| Render variable | Purpose |
+| --- | --- |
+| `DATABASE_URL` | Neon PostgreSQL URL with TLS parameters; keep secret. |
+| `APP_BASE_URL` | Public HTTPS origin for verification links. |
+| `JWT_SECRET` | Long random secret for JWT signing and verification email token derivation; keep stable and secret. |
+| `JWT_ALGORITHM`, `ACCESS_TOKEN_EXPIRE_MINUTES` | Optional; defaults `HS256` and `60`. |
+| `ADMIN_EMAIL`, `ADMIN_PASSWORD` | Seed account email and password; password is required by settings even when not seeding. |
+| `BREVO_API_KEY`, `BREVO_SENDER_EMAIL`, `BREVO_SENDER_NAME` | Brevo HTTPS email delivery and verified sender; name defaults to `BookRent`. Registration emails require a working configuration. |
+| `OPENROUTER_API_KEY`, `OPENROUTER_MODEL` | Optional AI provider and model; without the key the deterministic fallback is used. |
+
+The Docker command is `uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000} --workers 1 --no-access-log` (executed by a shell to expand `PORT`). It disables Uvicorn access logs so verification tokens in manually supplied query URLs are not logged; application request logs include the path, not the query. Brevo uses its HTTPS API, not SMTP. Do not scale to multiple processes or instances: each starts an independent in-process outbox worker and delivery claims are not coordinated.
+
+[Render Free](https://render.com/docs/free) spins down after inactivity and may take time to wake; its worker pauses while asleep, delaying verification and other emails. Local files are ephemeral. [Neon scale to zero](https://neon.com/faster) can suspend an idle compute endpoint, although the worker's polling may keep it active while the app runs. Free-tier quotas and provider terms can change; check the provider dashboards. Render's [pre-deploy command](https://render.com/docs/deploys) is available on paid services, not the Free plan.
+
 ## Testing and contract
 
 ```powershell

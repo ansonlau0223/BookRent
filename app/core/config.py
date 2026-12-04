@@ -21,6 +21,15 @@ class Settings(BaseSettings):
     admin_email: str = "BookRent-notify@outlook.com"
     admin_password: str
 
+    @field_validator("database_url", mode="before")
+    @classmethod
+    def use_psycopg_for_postgres_urls(cls, value):
+        if isinstance(value, str):
+            for prefix in ("postgresql://", "postgres://"):
+                if value.startswith(prefix):
+                    return "postgresql+psycopg://" + value[len(prefix):]
+        return value
+
 
     @field_validator("openrouter_api_key", "brevo_api_key", "brevo_sender_email", mode="before")
     @classmethod

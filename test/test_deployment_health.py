@@ -4,6 +4,38 @@ from unittest.mock import Mock
 from fastapi.testclient import TestClient
 
 import app.main as main_module
+from app.core.config import Settings
+
+
+def test_neon_url_uses_psycopg_and_preserves_tls_and_encoded_password():
+    url = "postgresql://reader:pass%40word@db.example.test/books?sslmode=require&channel_binding=require"
+    config = Settings(database_url=url, jwt_secret="test", admin_password="test", _env_file=None)
+    assert config.database_url == url.replace("postgresql://", "postgresql+psycopg://", 1)
+    from sqlalchemy.engine import make_url
+    parsed = make_url(config.database_url)
+    assert parsed.get_driver_name() == "psycopg"
+    assert parsed.password == "pass@word"
+    assert parsed.query["sslmode"] == "require"
+    assert parsed.query["channel_binding"] == "require"
+
+
+def test_static_pages_and_assets_are_served_same_origin():
+    client = TestClient(main_module.app)
+    for path in ("/", "/login.html", "/register.html", "/verify-email.html", "/book.html",
+                 "/profile.html", "/admin.html", "/admin-book.html", "/admin-copies.html",
+                 "/admin-tags.html", "/css/styles.css", "/js/common.js", "/js/verify-email.js"):
+        assert client.get(path).status_code == 200, path
+
+
+def test_assistant_falls_back_without_openrouter_key(monkeypatch):
+    from app.services import ai_service
+    from app.core.config import settings
+    monkeypatch.setattr(settings, "openrouter_api_key", None)
+    monkeypatch.setattr(ai_service, "get_ai_catalog_context", lambda db: {"genres": [], "tags": [], "books": []})
+    monkeypatch.setattr(ai_service, "find_book_in_message", lambda db, message: None)
+    monkeypatch.setattr(ai_service, "get_all_books", lambda **kwargs: [])
+    result = ai_service.handle_ai_message(db=None, message="How do I log in?")
+    assert result["message"] and result["intent"]
 
 
 def test_readiness_reports_database_success(monkeypatch):
