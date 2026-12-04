@@ -1,5 +1,7 @@
 import hashlib
 import importlib.util
+from html import escape
+from html.parser import HTMLParser
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
@@ -19,7 +21,7 @@ from app.models.email_outbox import EmailOutbox
 from app.models.user import User
 from app.services import user_service
 from app.services import email_service
-from app.core.verification import render_verification_body
+from app.core.verification import render_verification_body, render_verification_html, verification_marker
 
 
 @pytest.fixture
@@ -110,8 +112,35 @@ def test_worker_renders_verification_link_only_for_delivery(context, monkeypatch
     monkeypatch.setattr(email_service.httpx, "post", post)
     email_service.send_email_job(db, job)
     assert token in sent["textContent"]
+    url = next(line for line in sent["textContent"].splitlines() if line.startswith("http"))
+    class Links(HTMLParser):
+        def __init__(self):
+            super().__init__()
+            self.hrefs = []
+        def handle_starttag(self, tag, attrs):
+            if tag == "a":
+                self.hrefs.append(dict(attrs).get("href"))
+    links = Links()
+    links.feed(sent["htmlContent"])
+    assert links.hrefs == [url]
+    assert "Verify Email" in sent["htmlContent"] and escape(url) in sent["htmlContent"]
     assert token not in job.body
     assert job.status == "sent"
+
+
+def test_resend_job_has_html_and_escapes_url(context, monkeypatch):
+    client, db = context
+    email = "reader@example.com"
+    client.post("/auth/register", json={"email": email, "password": "test-password"})
+    user = db.query(User).one()
+    user.email_verification_expires_at = datetime.now(timezone.utc) - timedelta(seconds=1)
+    db.commit()
+    client.post("/auth/resend-verification", json={"email": email})
+    job = db.query(EmailOutbox).order_by(EmailOutbox.id.desc()).first()
+    assert "Verify Email</a>" in render_verification_html(job.body)
+    marker = verification_marker("a" * 43)
+    html = render_verification_html('https://example.com/verify?test=1&value="quoted"#token=' + marker)
+    assert '&amp;' in html and '&quot;quoted&quot;' in html
 
 
 def test_migration_preserves_users_and_defaults_new_users_unverified():

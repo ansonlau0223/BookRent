@@ -87,6 +87,8 @@ def test_success_clears_scheduled_time(db, monkeypatch):
     assert job.status == "sent" and job.next_attempt_at is None
     response.raise_for_status.assert_called_once()
     post.assert_called_once()
+    assert post.call_args.kwargs["json"]["textContent"] == "Test body"
+    assert "htmlContent" not in post.call_args.kwargs["json"]
 
 
 def test_admin_retry_resets_and_sends_failed_job_immediately(db, monkeypatch):

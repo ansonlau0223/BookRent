@@ -8,7 +8,7 @@ from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
-from app.core.verification import render_verification_body
+from app.core.verification import render_verification_body, render_verification_html
 from app.models.email_outbox import EmailOutbox
 
 
@@ -31,6 +31,16 @@ def send_email_job(
                 "Brevo email settings are missing"
             )
 
+        payload = {
+            "sender": {"email": settings.brevo_sender_email, "name": settings.brevo_sender_name},
+            "to": [{"email": email_job.recipient}],
+            "subject": email_job.subject,
+            "textContent": render_verification_body(email_job.body),
+        }
+        html = render_verification_html(email_job.body)
+        if html is not None:
+            payload["htmlContent"] = html
+
         response = httpx.post(
             "https://api.brevo.com/v3/smtp/email",
             headers={
@@ -39,24 +49,7 @@ def send_email_job(
                 "Content-Type":
                     "application/json"
             },
-            json={
-                "sender": {
-                    "email":
-                        settings.brevo_sender_email,
-                    "name":
-                        settings.brevo_sender_name
-                },
-                "to": [
-                    {
-                        "email":
-                            email_job.recipient
-                    }
-                ],
-                "subject":
-                    email_job.subject,
-                "textContent":
-                    render_verification_body(email_job.body)
-            },
+            json=payload,
             timeout=10.0
         )
 
